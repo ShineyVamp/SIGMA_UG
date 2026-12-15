@@ -7,7 +7,7 @@ import { icon, logo } from '../assets';
 import { api } from '../api';
 import { PESAN_ALAMAT, PESAN_NPM, POLA_NPM, REGEX_ALAMAT, rapikanAlamat } from '../format';
 import { supabase, supabaseSiap } from '../supabase';
-import { arahDari, ambilGalatOAuth, keluar, pesanAuth, usePeran, useSesi } from './sesi';
+import { ATURAN_SANDI, arahDari, ambilGalatOAuth, keluar, pesanAuth, tolakSandiLemah, usePeran, useSesi } from './sesi';
 import './auth.css';
 
 // Setelah masuk, /arah mencari tahu peran pengguna lalu mengirimnya ke beranda yang sesuai.
@@ -204,6 +204,8 @@ export function Daftar() {
   async function lanjut(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
+    const lemah = tolakSandiLemah(f.password);
+    if (lemah) return setGalatLokal(lemah);
     if (f.password !== f.ulang) return setGalatLokal('Kata sandi dan konfirmasinya tidak sama.');
     try {
       const { tersedia } = await api(`/publik/npm/${f.npm.trim()}`);
@@ -230,8 +232,9 @@ export function Daftar() {
           <Kolom label="Nama lengkap" name="nama" autoComplete="name" required maxLength={60} defaultValue={isi.nama} placeholder="Masukkan nama lengkap Anda" />
           <Kolom label="NPM" name="npm" required inputMode="numeric" pattern={POLA_NPM} title={PESAN_NPM} defaultValue={isi.npm} placeholder="Masukkan NPM Anda" />
           <Kolom label="Email" name="email" type="email" autoComplete="email" required defaultValue={isi.email} placeholder="Masukkan email Anda" />
-          <Sandi label="Kata sandi (minimal 8 karakter)" name="password" autoComplete="new-password" minLength={8} required defaultValue={isi.password} placeholder="Masukkan kata sandi Anda" />
-          <Sandi label="Konfirmasi kata sandi" name="ulang" autoComplete="new-password" minLength={8} required defaultValue={isi.ulang} placeholder="Ulangi kata sandi Anda" />
+          <Sandi label="Kata sandi" name="password" autoComplete="new-password" maxLength={72} required defaultValue={isi.password} placeholder="Masukkan kata sandi Anda" />
+          <p className="auth-petunjuk">Kata sandi {ATURAN_SANDI}.</p>
+          <Sandi label="Konfirmasi kata sandi" name="ulang" autoComplete="new-password" maxLength={72} required defaultValue={isi.ulang} placeholder="Ulangi kata sandi Anda" />
           {galatLokal && <p className="pesan galat" role="alert">{galatLokal}</p>}
           <button className="btn garis auth-tombol" type="submit">Selanjutnya →</button>
         </form>
@@ -278,7 +281,9 @@ export function AturUlangPassword() {
   const { memuat, sesi } = useSesi();
   const navigate = useNavigate();
   const { galat, sibuk, kirim } = useKirim(async (f) => {
-    if (f.get('password') !== f.get('ulang')) throw new Error('Kata sandi dan konfirmasinya tidak sama.');
+    const lemah = tolakSandiLemah(f.get('password'));
+    if (lemah) throw galatForm(lemah);
+    if (f.get('password') !== f.get('ulang')) throw galatForm('Kata sandi dan konfirmasinya tidak sama.');
     const { error } = await supabase.auth.updateUser({ password: f.get('password') });
     if (error) throw error;
     navigate(arahPeran, { replace: true });
@@ -291,8 +296,9 @@ export function AturUlangPassword() {
         <p className="banner-galat" role="alert"><strong>Tautan tidak valid</strong>Tautan sudah kedaluwarsa. <Link to="/lupa-password">Minta tautan baru</Link>.</p>
       ) : (
         <form onSubmit={kirim} className="auth-form">
-          <Sandi label="Kata sandi baru (minimal 8 karakter)" name="password" autoComplete="new-password" minLength={8} required />
-          <Sandi label="Ulangi kata sandi" name="ulang" autoComplete="new-password" minLength={8} required />
+          <Sandi label="Kata sandi baru" name="password" autoComplete="new-password" maxLength={72} required />
+          <p className="auth-petunjuk">Kata sandi {ATURAN_SANDI}.</p>
+          <Sandi label="Ulangi kata sandi" name="ulang" autoComplete="new-password" maxLength={72} required />
           {galat && <p className="pesan galat" role="alert">{galat}</p>}
           <button className="btn isi auth-tombol" type="submit" disabled={sibuk || memuat}>{sibuk ? 'Menyimpan…' : 'Simpan Kata Sandi'}</button>
         </form>

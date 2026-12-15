@@ -7,6 +7,7 @@ import { api, useAksi, useApi } from '../api';
 import Badge from '../components/Badge.jsx';
 import Dialog from '../components/Dialog.jsx';
 import InputSandi from '../components/InputSandi.jsx';
+import { ATURAN_SANDI, tolakSandiLemah } from '../auth/sesi';
 
 const TAB = [['dosen', 'Dosen'], ['mahasiswa', 'Mahasiswa']];
 const KOSONG = { nama: '', nidn: '', email: '', no_telepon: '', password: '' };
@@ -58,15 +59,15 @@ function TambahDosen({ onTutup, muat }) {
   const isi = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <Dialog judul="Tambah Akun Dosen" onTutup={onTutup} lebar={520}>
-      <form className="aksi-form" style={{ marginTop: 0 }} onSubmit={async (e) => { e.preventDefault(); if (await jalan(() => api('/admin/akun/dosen', { method: 'POST', body: f }), (h) => (h.email_terkirim ? { judul: 'Akun dosen dibuat', teks: 'Tautan verifikasi dikirim ke email dosen. Sampaikan juga kata sandi awal.' } : { jenis: 'galat', judul: 'Akun dibuat, email verifikasi gagal dikirim', teks: 'Periksa pengaturan SMTP di Supabase, lalu klik Kirim Ulang Verifikasi pada akun ini.' }))) onTutup(); }}>
+      <form className="aksi-form" style={{ marginTop: 0 }} onSubmit={async (e) => { e.preventDefault(); if (tolakSandiLemah(f.password)) return; if (await jalan(() => api('/admin/akun/dosen', { method: 'POST', body: f }), (h) => (h.email_terkirim ? { judul: 'Akun dosen dibuat', teks: 'Tautan verifikasi dikirim ke email dosen. Sampaikan juga kata sandi awal.' } : { jenis: 'galat', judul: 'Akun dibuat, email verifikasi gagal dikirim', teks: 'Periksa pengaturan SMTP di Supabase, lalu klik Kirim Ulang Verifikasi pada akun ini.' }))) onTutup(); }}>
         <div className="grid-form">
           <label className="penuh">Nama Lengkap *<input required maxLength={60} value={f.nama} onChange={isi('nama')} /></label>
           <label>NIDN *<input required pattern="[0-9A-Za-z]{5,20}" title="5–20 huruf atau angka" value={f.nidn} onChange={isi('nidn')} /></label>
           <label>No. Telepon *<input required pattern="08\d{8,11}" title="10–13 digit, diawali 08" placeholder="08xxxxxxxxxx" value={f.no_telepon} onChange={isi('no_telepon')} /></label>
           <label className="penuh">Email *<input required type="email" maxLength={100} value={f.email} onChange={isi('email')} /></label>
-          <label className="penuh">Kata Sandi Awal *<InputSandi required minLength={8} maxLength={72} autoComplete="new-password" value={f.password} onChange={isi('password')} /></label>
+          <label className="penuh">Kata Sandi Awal *<InputSandi required maxLength={72} autoComplete="new-password" value={f.password} onChange={isi('password')} /></label>
         </div>
-        <p className="catatan-kecil" style={{ marginTop: 0 }}>Tautan verifikasi dikirim ke email di atas; dosen baru bisa masuk setelah mengkliknya. Sampaikan kata sandi awal ini kepada dosen, yang bisa menggantinya lewat “Lupa kata sandi”.</p>
+        <p className="catatan-kecil" style={{ marginTop: 0 }}>Kata sandi awal {ATURAN_SANDI}. Tautan verifikasi dikirim ke email di atas; dosen baru bisa masuk setelah mengkliknya. Sampaikan kata sandi awal ini kepada dosen, yang bisa menggantinya lewat “Lupa kata sandi”.</p>
         {galat && <p className="pesan galat" role="alert">{galat}</p>}
         <div className="dialog-aksi">
           <button className="btn garis" type="button" onClick={onTutup}>Batal</button>

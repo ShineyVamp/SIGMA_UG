@@ -110,7 +110,7 @@ test('setujui satu pengajuan bersyarat, minta perbaikan mengembalikan ke mahasis
   const detail = (await ADM('GET', `/rekomendasi/${ok}`)).data;
   assert.ok(detail.syarat.daftar.every((x) => x.ok));
 
-  // pengajuan tanpa kategori (formulir mahasiswa tidak lagi memilihnya): tetap tampil di daftar, syarat kategori tidak dinilai, bisa disetujui
+  // pengajuan lama tanpa kategori (tersimpan saat dropdown sempat dihapus): tetap tampil di daftar, syarat kategori tidak dinilai, bisa disetujui
   const tanpaKategori = await pengajuan(A, 'diajukan', null);
   assert.ok((await ADM('GET', '/rekomendasi?status=diajukan')).data.some((x) => x.id === tanpaKategori));
   const dTanpa = (await ADM('GET', `/rekomendasi/${tanpaKategori}`)).data;
@@ -265,8 +265,11 @@ test('monitoring, notifikasi, dan status periode', async () => {
 });
 
 test('manajemen akun dosen', async () => {
-  const baru = { nama: 'Dosen Baru', nidn: '0412088502', email: 'baru@uji.test', no_telepon: '081234567890', password: 'sandi-awal-1' };
+  const baru = { nama: 'Dosen Baru', nidn: '0412088502', email: 'baru@uji.test', no_telepon: '081234567890', password: 'Sandi-awal-1' };
   assert.equal((await ADM('POST', '/akun/dosen', { ...baru, password: 'pendek' })).status, 400);
+  for (const lemah of ['sandi-awal-1', 'Sandi-awal', 'Sandiawal1', 'S-a 1']) { // tanpa kapital, tanpa angka, tanpa simbol, kurang dari 8
+    assert.match((await ADM('POST', '/akun/dosen', { ...baru, password: lemah })).data.error, /belum memenuhi syarat/);
+  }
   assert.equal((await ADM('POST', '/akun/dosen', { ...baru, email: 'ada@uji.test' })).status, 409);
   assert.equal((await ADM('POST', '/akun/dosen', { ...baru, nidn: '0312088501' })).status, 409);
   const dibuatBaru = await ADM('POST', '/akun/dosen', baru);

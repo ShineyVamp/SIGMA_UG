@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { Galat, catat, iso, kirimPdf, q, riwayatDari, salah, satu } from '../lib.js';
 import {
   BATAS_KIRIM_MINGGUAN, BATAS_MAGANG, BATAS_PERIODE_REKOMENDASI, DOKUMEN_AKHIR, DOKUMEN_REKOMENDASI, cekBatasPeriodeRekomendasi,
-  cekKelayakan, hariIni, jadwal, kategoriDikirim, nomorTampil, validasiIdentitas, validasiIpk, validasiKelayakanAwal,
+  cekKelayakan, hariIni, jadwal, nomorTampil, validasiIdentitas, validasiIpk, validasiKelayakanAwal,
   validasiPdf, validasiPengajuan, validasiPenerimaan, validasiProfil, validasiRiwayat, pernahPerbaikan, rapikanAlamat,
 } from '../rules.js';
 
@@ -86,7 +86,8 @@ export default function routerMahasiswa({ db, storage, email }) {
     const p = await periodeTerbaru(c);
     if (jadwal(p ?? { tgl_buka: '9999-01-01', tgl_tutup: '9999-01-02' }).find((x) => x.jenis === jenis)?.status !== 'dibuka') throw new Galat(409, `Periode ${nama} sedang tidak dibuka.`);
   }
-  const kategoriSemua = (c) => q(c, 'SELECT id_kategori AS id, nama_kategori, is_diizinkan FROM kategori_perusahaan ORDER BY id_kategori');
+  // Isi dropdown jenis perusahaan dan acuan validasinya: hanya kategori yang diizinkan (Swasta tidak).
+  const kategoriDiizinkan = (c) => q(c, 'SELECT id_kategori AS id, nama_kategori FROM kategori_perusahaan WHERE is_diizinkan ORDER BY id_kategori');
   const dokumenPdf = (req) => {
     salah(validasiPdf(req.body));
     return req.body;
@@ -213,8 +214,7 @@ export default function routerMahasiswa({ db, storage, email }) {
     if (!DOKUMEN_REKOMENDASI.some((x) => x.jenis === jenis)) throw new Galat(404, 'Jenis dokumen tidak dikenal.');
     return jenis;
   };
-  // id_kategori kosong (formulir tidak menanyakannya lagi) disimpan NULL; saat ubah draft, kategori lama tidak dihapus (COALESCE).
-  const kolomPengajuan = (b) => [kategoriDikirim(b) ? Number(b.id_kategori) : null, b.nama_perusahaan.trim(), b.kepada.trim(), b.alamat_perusahaan.trim(), b.tgl_mulai, b.tgl_selesai];
+  const kolomPengajuan = (b) => [Number(b.id_kategori), b.nama_perusahaan.trim(), b.kepada.trim(), b.alamat_perusahaan.trim(), b.tgl_mulai, b.tgl_selesai];
 
   async function validasiPraRekomendasi(c, m, body, periode, { wajibKonfirmasi = true } = {}) {
     const terpakai = await periodeRekomendasiTerpakai(c, m.id_mahasiswa);
@@ -252,7 +252,7 @@ export default function routerMahasiswa({ db, storage, email }) {
     const terpakai = await periodeRekomendasiTerpakai(db, m.id_mahasiswa);
     const pesanBatas = periode ? cekBatasPeriodeRekomendasi(terpakai, periode.id_periode) : null;
     res.json({
-      kategori: await kategoriSemua(db),
+      kategori: await kategoriDiizinkan(db),
       pengajuan: (await muatPengajuan(db, m.id_mahasiswa)).reverse(),
       batas_periode: { terpakai: terpakai.length, maksimal: BATAS_PERIODE_REKOMENDASI, ditolak: !!pesanBatas, pesan: pesanBatas },
     });
@@ -266,7 +266,7 @@ export default function routerMahasiswa({ db, storage, email }) {
       await wajibDibuka(c, 'pengajuan', 'pengajuan surat rekomendasi');
       const periode = await periodeTerbaru(c);
       const ipkBaru = await validasiPraRekomendasi(c, m, req.body ?? {}, periode);
-      salah(validasiPengajuan(req.body, await kategoriSemua(c)));
+      salah(validasiPengajuan(req.body, await kategoriDiizinkan(c)));
       await sinkronIpkMahasiswa(c, m, ipkBaru);
       const { id_pengajuan: id } = await satu(c, `INSERT INTO pengajuan_rekomendasi (id_mahasiswa, id_periode, id_kategori, nama_perusahaan, kepada, alamat_perusahaan, tgl_mulai, tgl_selesai, ipk, semester, status)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'draft') RETURNING id_pengajuan`, [m.id_mahasiswa, periode.id_periode, ...kolomPengajuan(req.body), ipkBaru, m.semester]);
@@ -281,9 +281,9 @@ export default function routerMahasiswa({ db, storage, email }) {
       const { m, p } = await pengajuanSaya(c, req.user, req.params.id, { draft: true });
       const periode = (p.id_periode ? await satu(c, 'SELECT * FROM periode_magang WHERE id_periode = $1', [p.id_periode]) : null) ?? await periodeTerbaru(c);
       const ipkBaru = await validasiPraRekomendasi(c, m, req.body ?? {}, periode);
-      salah(validasiPengajuan(req.body, await kategoriSemua(c)));
+      salah(validasiPengajuan(req.body, await kategoriDiizinkan(c)));
       await sinkronIpkMahasiswa(c, m, ipkBaru);
-      await c.query(`UPDATE pengajuan_rekomendasi SET id_kategori=COALESCE($1, id_kategori), nama_perusahaan=$2, kepada=$3, alamat_perusahaan=$4, tgl_mulai=$5, tgl_selesai=$6, ipk=$7, semester=$8 WHERE id_pengajuan=$9`, [...kolomPengajuan(req.body), ipkBaru, m.semester, p.id]);
+      await c.query(`UPDATE pengajuan_rekomendasi SET id_kategori=$1, nama_perusahaan=$2, kepada=$3, alamat_perusahaan=$4, tgl_mulai=$5, tgl_selesai=$6, ipk=$7, semester=$8 WHERE id_pengajuan=$9`, [...kolomPengajuan(req.body), ipkBaru, m.semester, p.id]);
       return (await muatPengajuan(c, m.id_mahasiswa, p.id))[0];
     }));
   });
@@ -326,6 +326,8 @@ export default function routerMahasiswa({ db, storage, email }) {
       const periode = (p.id_periode ? await satu(c, 'SELECT * FROM periode_magang WHERE id_periode = $1', [p.id_periode]) : null) ?? await periodeTerbaru(c);
       await validasiPraRekomendasi(c, m, { ipk: p.ipk ?? m.ipk }, periode, { wajibKonfirmasi: false });
       await batasKirim(c, req.user, m.id_mahasiswa, 'pengajuan_rekomendasi', 'surat rekomendasi');
+      // Draft lama yang tersimpan saat dropdown sempat dihapus belum punya jenis perusahaan.
+      if (p.id_kategori == null) throw new Galat(400, 'Pilih jenis perusahaan di data perusahaan tujuan, lalu simpan ulang.');
       const kurang = (p.dokumen_syarat ?? []).filter((x) => x.wajib && !x.berkas).map((x) => x.label);
       if (kurang.length) throw new Galat(400, `Dokumen wajib belum lengkap: ${kurang.join(', ')}.`);
       await c.query('UPDATE pengajuan_rekomendasi SET alasan_penolakan = NULL WHERE id_pengajuan = $1', [p.id]);

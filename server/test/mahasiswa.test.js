@@ -38,9 +38,9 @@ const periode = async (tutup) => {
   const { rowCount } = await db.query('UPDATE periode_magang SET tahun_akademik = $1, tgl_buka = $2, tgl_tutup = $3, batas_konversi = $4, batas_laporan = $5', nilai);
   if (!rowCount) await db.query('INSERT INTO periode_magang (tahun_akademik, gelombang, tgl_buka, tgl_tutup, batas_konversi, batas_laporan) VALUES ($1, 1, $2, $3, $4, $5)', nilai);
 };
-// Sama seperti formulir mahasiswa sekarang: tanpa id_kategori (kategori perusahaan tidak lagi dipilih).
+// id_kategori 2 = BUMN, 5 = Swasta (urutan seed di schema.sql).
 const form = {
-  nama_perusahaan: 'PT Uji', kepada: 'HRD', alamat_perusahaan: 'Depok',
+  nama_perusahaan: 'PT Uji', kepada: 'HRD', alamat_perusahaan: 'Depok', id_kategori: 2,
   tgl_mulai: '2026-11-01', tgl_selesai: '2027-01-31', ipk: 3.4,
   konfirmasi_tidak_cuti: true, konfirmasi_ipk_layak: true,
 };
@@ -78,10 +78,14 @@ test('alur mahasiswa dari data diri sampai dokumen akhir', async () => {
   assert.equal((await A('POST', '/rekomendasi', { body: { ...form, konfirmasi_tidak_cuti: false } })).status, 400);
   assert.equal((await A('POST', '/rekomendasi', { body: { ...form, ipk: 2.5 } })).status, 409); // IPK di bawah minimal
   assert.equal((await A('POST', '/rekomendasi', { body: { ...form, tgl_selesai: '2026-10-01' } })).status, 400);
-  assert.equal((await A('POST', '/rekomendasi', { body: { ...form, id_kategori: 999 } })).status, 400); // kategori yang dikirim harus ada
+  assert.equal((await A('POST', '/rekomendasi', { body: { ...form, id_kategori: 999 } })).status, 400); // jenis perusahaan harus ada
+  assert.equal((await A('POST', '/rekomendasi', { body: { ...form, id_kategori: '' } })).status, 400); // jenis perusahaan wajib
+  assert.equal((await A('POST', '/rekomendasi', { body: { ...form, id_kategori: 5 } })).status, 400); // Swasta tidak diizinkan
+  const pilihan = (await A('GET', '/rekomendasi')).data.kategori.map((k) => k.nama_kategori);
+  assert.ok(pilihan.includes('BUMN') && !pilihan.includes('Swasta')); // dropdown tanpa Swasta
   const { data: p } = await A('POST', '/rekomendasi', { body: form });
   assert.equal(p.status, 'draft');
-  assert.deepEqual([p.id_kategori, p.kategori], [null, null]); // kategori perusahaan tidak lagi dipilih mahasiswa
+  assert.deepEqual([p.id_kategori, p.kategori], [2, 'BUMN']);
   assert.equal(p.dokumen_syarat.every((x) => !x.wajib), true); // ke-4 dokumen bersifat opsional
   assert.equal((await A('POST', `/rekomendasi/${p.id}/dokumen/rangkuman_nilai`, { berkas: Buffer.from('bukan pdf') })).status, 400);
   for (const jenis of ['rangkuman_nilai', 'bukti_pembayaran', 'surat_izin_orang_tua']) {
@@ -89,6 +93,9 @@ test('alur mahasiswa dari data diri sampai dokumen akhir', async () => {
   }
   assert.equal((await A('POST', `/rekomendasi/${p.id}/dokumen/rangkuman_nilai`, { berkas: PDF })).status, 200); // mengganti berkas lama
   assert.equal(storage.isi.size, 3); // berkas lama terhapus dari penyimpanan
+  await db.query('UPDATE pengajuan_rekomendasi SET id_kategori = NULL WHERE id_pengajuan = $1', [p.id]); // draft lama tanpa jenis perusahaan
+  assert.equal((await A('POST', `/rekomendasi/${p.id}/kirim`)).status, 400);
+  await db.query('UPDATE pengajuan_rekomendasi SET id_kategori = 2 WHERE id_pengajuan = $1', [p.id]);
   assert.equal((await A('POST', `/rekomendasi/${p.id}/kirim`)).data.status, 'diajukan');
   assert.equal((await A('PUT', `/rekomendasi/${p.id}`, { body: form })).status, 409); // sudah dikirim
   assert.deepEqual((await A('GET', `/rekomendasi/${p.id}`)).data.riwayat.map((x) => x.status), ['draft', 'diajukan']);
@@ -145,9 +152,9 @@ test('periode publik terbaca tanpa login', async () => {
 
 test('anti-spam: maksimal 3 kali kirim surat rekomendasi per 7 hari, pengajuan ditolak tetap dihitung', async () => {
   await periode(30);
-  const { data: p } = await A('POST', '/rekomendasi', { body: { ...form, id_kategori: 2, nama_perusahaan: 'PT Spam' } }); // klien lama masih boleh mengirim kategori
-  assert.equal(p.kategori, 'BUMN');
-  assert.equal((await A('PUT', `/rekomendasi/${p.id}`, { body: { ...form, nama_perusahaan: 'PT Spam' } })).data.kategori, 'BUMN'); // menyimpan tanpa kategori tidak menghapus yang lama
+  const { data: p } = await A('POST', '/rekomendasi', { body: { ...form, nama_perusahaan: 'PT Spam' } });
+  assert.equal((await A('PUT', `/rekomendasi/${p.id}`, { body: { ...form, id_kategori: 5, nama_perusahaan: 'PT Spam' } })).status, 400); // ubah ke Swasta ditolak
+  assert.equal((await A('PUT', `/rekomendasi/${p.id}`, { body: { ...form, id_kategori: 1, nama_perusahaan: 'PT Spam' } })).data.kategori, 'Kementerian / Instansi Pemerintah');
   for (const jenis of ['rangkuman_nilai', 'bukti_pembayaran', 'surat_izin_orang_tua']) await A('POST', `/rekomendasi/${p.id}/dokumen/${jenis}`, { berkas: PDF });
   const { rows: [u] } = await db.query("SELECT id_user FROM users WHERE email = 'a@uji.test'");
   const catat = (hariLalu) => db.query("INSERT INTO riwayat_status (jenis_objek, id_objek, status_baru, diubah_oleh, diubah_pada) VALUES ('pengajuan_rekomendasi', 999, 'diajukan', $1, now() - make_interval(days => $2))", [u.id_user, hariLalu]);

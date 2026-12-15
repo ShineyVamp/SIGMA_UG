@@ -115,10 +115,10 @@ Akun **Admin Prodi** dan **Dosen Pendamping** tidak mendaftar lewat form publik 
 
 ```bash
 # Buat akun Admin Prodi
-node --env-file=.env scripts/buat-akun.js admin admin@kampus.ac.id "Nama Admin" PASSWORD123 198001 "CP Magang" 081234567890
+node --env-file=.env scripts/buat-akun.js admin admin@kampus.ac.id "Nama Admin" "Sandi#Awal2026" 198001 "CP Magang" 081234567890
 
 # Buat akun Dosen Pendamping (selanjutnya dosen juga bisa dibuat lewat menu Manajemen Akun di web Admin)
-node --env-file=.env scripts/buat-akun.js dosen dosen@kampus.ac.id "Nama Dosen" PASSWORD123 0312088501 081234567891
+node --env-file=.env scripts/buat-akun.js dosen dosen@kampus.ac.id "Nama Dosen" "Sandi#Awal2026" 0312088501 081234567891
 ```
 
 ### 6. Menjalankan Server & Klien

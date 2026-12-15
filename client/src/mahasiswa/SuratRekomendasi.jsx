@@ -67,7 +67,7 @@ function Kepala({ judul, sub, denganPeriode = false }) {
   );
 }
 
-const formAwal = { nama_perusahaan: '', kepada: '', alamat_perusahaan: '', tgl_mulai: '', tgl_selesai: '', ipk: '' };
+const formAwal = { nama_perusahaan: '', kepada: '', alamat_perusahaan: '', id_kategori: '', tgl_mulai: '', tgl_selesai: '', ipk: '' };
 
 export function AjukanRekomendasi() {
   const { me, muatMe, periode } = useOutletContext();
@@ -103,6 +103,7 @@ export function AjukanRekomendasi() {
         nama_perusahaan: p.nama_perusahaan,
         kepada: p.kepada,
         alamat_perusahaan: p.alamat_perusahaan,
+        id_kategori: p.id_kategori ?? '',
         tgl_mulai: p.tgl_mulai,
         tgl_selesai: p.tgl_selesai,
         ipk: p.ipk != null ? String(p.ipk) : (me?.ipk != null ? String(me.ipk) : ''),
@@ -194,7 +195,14 @@ export function AjukanRekomendasi() {
             <div className="grid-form">
               <label>Nama perusahaan *<input required maxLength={150} value={form.nama_perusahaan} onChange={ubah('nama_perusahaan')} /></label>
               <label>Kepada / Jabatan *<input required maxLength={100} value={form.kepada} onChange={ubah('kepada')} /></label>
-              <label className="penuh">Alamat perusahaan *<input required maxLength={500} value={form.alamat_perusahaan} onChange={ubah('alamat_perusahaan')} /></label>
+              {/* Hanya jenis yang diizinkan (Swasta tidak) yang dikirim server ke dropdown ini. */}
+              <label>Jenis perusahaan *
+                <select required value={form.id_kategori} onChange={ubah('id_kategori')}>
+                  <option value="">Pilih jenis perusahaan</option>
+                  {daftar?.kategori.map((k) => <option key={k.id} value={k.id}>{k.nama_kategori}</option>)}
+                </select>
+              </label>
+              <label>Alamat perusahaan *<input required maxLength={500} value={form.alamat_perusahaan} onChange={ubah('alamat_perusahaan')} /></label>
             </div>
 
             <h3 className="seksi">C. Rencana Magang</h3>

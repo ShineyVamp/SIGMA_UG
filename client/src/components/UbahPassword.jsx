@@ -2,7 +2,7 @@
 import InputSandi from './InputSandi.jsx';
 import { useState } from 'react';
 import { supabase } from '../supabase';
-import { pesanAuth } from '../auth/sesi';
+import { ATURAN_SANDI, pesanAuth, tolakSandiLemah } from '../auth/sesi';
 import Dialog from './Dialog.jsx';
 import { beritahu } from './Pemberitahuan.jsx';
 
@@ -12,6 +12,8 @@ export default function UbahPassword({ onTutup }) {
   async function kirim(e) {
     e.preventDefault();
     const f = new FormData(e.target);
+    const lemah = tolakSandiLemah(f.get('baru'));
+    if (lemah) return setGalat(lemah);
     if (f.get('baru') !== f.get('ulang')) return setGalat('Kata sandi dan konfirmasinya tidak sama.');
     setSibuk(true);
     setGalat(null);
@@ -24,8 +26,9 @@ export default function UbahPassword({ onTutup }) {
   return (
     <Dialog judul="Ubah Password" onTutup={onTutup}>
       <form className="aksi-form" style={{ marginTop: 0 }} onSubmit={kirim}>
-        <label>Kata sandi baru (minimal 8 karakter)<InputSandi name="baru" minLength={8} required autoComplete="new-password" /></label>
-        <label>Ulangi kata sandi baru<InputSandi name="ulang" minLength={8} required autoComplete="new-password" /></label>
+        <label>Kata sandi baru<InputSandi name="baru" maxLength={72} required autoComplete="new-password" /></label>
+        <p className="catatan-kecil" style={{ marginTop: 0 }}>Kata sandi {ATURAN_SANDI}.</p>
+        <label>Ulangi kata sandi baru<InputSandi name="ulang" maxLength={72} required autoComplete="new-password" /></label>
         {galat && <p className="pesan galat" role="alert">{galat}</p>}
         <div className="dialog-aksi">
           <button type="button" className="btn garis" onClick={onTutup}>Batal</button>

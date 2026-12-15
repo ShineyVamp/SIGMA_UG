@@ -18,6 +18,7 @@
 .auth-form { display: grid; gap: 16px; }
 .auth-label { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .auth-lupa { font-size: 12px; font-weight: 600; color: #d99a1d; }
+.auth-petunjuk { margin: -10px 0 0; font-size: 12px; color: var(--blue-42); } /* aturan kata sandi, menempel di bawah kolomnya */
 .auth-sandi { position: relative; display: block; }
 .auth-sandi input { padding-right: 44px; }
 .auth-mata { position: absolute; top: 0; right: 4px; display: grid; place-items: center; width: 40px; height: 100%; border: 0; background: none; cursor: pointer; color: var(--violet-39); }

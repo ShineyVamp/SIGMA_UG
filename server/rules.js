@@ -107,14 +107,12 @@ const validasiRentang = (b) => {
   return null;
 };
 
-// FR-02 / UI-06 bagian B dan C. Formulir mahasiswa tidak lagi memilih kategori perusahaan, jadi id_kategori boleh kosong;
-// bila tetap dikirim (klien lama) nilainya harus kategori yang ada.
-export const kategoriDikirim = (b) => b.id_kategori != null && b.id_kategori !== '';
+// FR-02 / UI-06 bagian B dan C. `kategori` = jenis perusahaan yang diizinkan saja (Swasta tidak), sama dengan isi dropdown.
 export function validasiPengajuan(b, kategori) {
   if (!teks(b.nama_perusahaan, 150)) return 'Nama perusahaan wajib diisi (maksimal 150 karakter).';
   if (!teks(b.kepada, 100)) return 'Kolom Kepada / Jabatan wajib diisi (maksimal 100 karakter).';
   if (!teks(b.alamat_perusahaan, 500)) return 'Alamat perusahaan wajib diisi (maksimal 500 karakter).';
-  if (kategoriDikirim(b) && !kategori.some((k) => k.id === Number(b.id_kategori))) return 'Kategori perusahaan tidak dikenal.';
+  if (!kategori.some((k) => k.id === Number(b.id_kategori))) return 'Pilih jenis perusahaan yang diizinkan.';
   return validasiRentang(b);
 }
 
@@ -250,6 +248,18 @@ export function validasiHasilKonversi(baris, matkul) {
 
 export const alasanSah = (a) => ((a ?? '').trim().length >= 5 && a.trim().length <= 500 ? null : 'Alasan penolakan wajib diisi (5–500 karakter).');
 
+// Aturan kata sandi baru (sejak 11 Des 2026), sama dengan client/src/auth/sesi.js. Hanya dicek saat kata sandi dibuat atau
+// diganti, tidak saat masuk, jadi akun lama dengan kata sandi lama tetap bisa masuk. Panjang dihitung per karakter; spasi boleh.
+export function kekuranganSandi(s) {
+  const p = String(s ?? '');
+  return [
+    [[...p].length >= 8, 'minimal 8 karakter'],
+    [/[A-Z]/.test(p), '1 huruf kapital (A-Z)'],
+    [/[0-9]/.test(p), '1 angka (0-9)'],
+    [/[^\p{L}\p{N}\s]/u.test(p), '1 simbol (misalnya ! @ # $ %)'],
+  ].filter(([ok]) => !ok).map(([, kurang]) => kurang);
+}
+
 // Manajemen Akun: pembuatan akun Dosen Pendamping oleh admin.
 export function validasiAkunDosen(d) {
   if (!teks(d.nama, 60)) return 'Nama wajib diisi (maksimal 60 karakter).';
@@ -257,7 +267,9 @@ export function validasiAkunDosen(d) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((d.email ?? '').trim()) || d.email.trim().length > 100) return 'Alamat email tidak valid.';
   const tel = validasiTelepon(d.no_telepon);
   if (tel) return tel;
-  if ((d.password ?? '').length < 8 || d.password.length > 72) return 'Kata sandi awal minimal 8 karakter.';
+  const kurang = kekuranganSandi(d.password);
+  if (kurang.length) return `Kata sandi awal belum memenuhi syarat, masih kurang: ${kurang.join(', ')}.`;
+  if (d.password.length > 72) return 'Kata sandi awal maksimal 72 karakter.';
   return null;
 }
 
