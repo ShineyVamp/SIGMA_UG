@@ -69,7 +69,7 @@ function LaporanAkhir({ data, muat }) {
           <h2>Template Laporan Akhir</h2>
           <p className="isi" style={{ margin: '6px 0 12px' }}>Gunakan template laporan akhir dari prodi agar format sesuai ketentuan.</p>
           {data.template_laporan_tersedia
-            ? <button type="button" className="btn keras kecil" onClick={() => unduhBerkas('/mahasiswa/dokumen-magang/laporan_akhir/template', 'Template_Laporan_Akhir.docx').catch((e) => setGalat(e.message))}>Unduh Template Laporan Akhir</button>
+            ? <button type="button" className="btn keras kecil" onClick={() => unduhBerkas('/mahasiswa/dokumen-magang/laporan_akhir/template', data.template_laporan_nama).catch((e) => setGalat(e.message))}>Unduh Template Laporan Akhir</button>
             : <span className="badge kuning">Belum disediakan prodi</span>}
           {galat && <p className="pesan galat" role="alert">{galat}</p>}
         </section>
@@ -182,9 +182,13 @@ export default function DokumenMagang() {
 
   return (
     <div className="halaman">
-      <header className="masuk">
-        <h1 className="judul">Dokumen Magang</h1>
-        <p className="sub">{SUB[tab] ?? SUB.ringkasan}</p>
+      <header className="halaman-kepala masuk">
+        <div>
+          <h1 className="judul">Dokumen Magang</h1>
+          <p className="sub">{SUB[tab] ?? SUB.ringkasan}</p>
+        </div>
+        {/* Satu tombol: PDF terbuka di tab baru (penampil PDF peramban punya tombol unduh; di ponsel PDF diunduh/dibuka aplikasi PDF). */}
+        <TautanBerkas className="btn kuning" path="/mahasiswa/dokumen-magang/pedoman">Baca / Unduh Pedoman Magang SI</TautanBerkas>
       </header>
       <Tabs items={TAB} />
       {error ? <p className="pesan galat" role="alert">{error.message}</p> : isi ?? <p className="kosong">Halaman tidak ditemukan.</p>}

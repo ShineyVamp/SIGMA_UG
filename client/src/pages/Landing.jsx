@@ -4,6 +4,7 @@ import { icon, logo } from '../assets';
 import Maskot from '../components/Maskot.jsx';
 import MaskotHero from './MaskotHero.jsx';
 import { useApi } from '../api';
+import { WA_GROUP_URL } from '../konfigurasi';
 import { labelBulan, rentang, rentangOpsional, sisaHari, tanggalPanjang } from '../format';
 import './landing.css';
 
@@ -60,6 +61,14 @@ const tanya = [
 const MITRA_UMUM = ['Kementerian / Instansi Pemerintah', 'BUMN', 'Program MAGENTA', 'Perusahaan Terbuka (Tbk.)'];
 
 const kontak = { alamat: 'Kampus Depok, Universitas Gunadarma', telepon: '0821-2745-3186', email: 'esurket@gunadarma.ac.id' };
+
+function IkonWA({ ukuran = 22 }) {
+  return (
+    <svg className="ikon-wa" viewBox="0 0 24 24" width={ukuran} height={ukuran} fill="currentColor" aria-hidden="true" focusable="false">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+    </svg>
+  );
+}
 
 function Merek({ onClick }) {
   function kembaliKeAtas() {
@@ -165,11 +174,35 @@ function Header() {
   );
 }
 
+function useSaatTerlihat(aktif = true) {
+  const elemen = useRef(null);
+
+  useEffect(() => {
+    if (!aktif || !('IntersectionObserver' in window)) return;
+    const target = elemen.current;
+    const observer = new IntersectionObserver(([entri]) => {
+      if (entri.isIntersecting) {
+        target.classList.add('tampil');
+        observer.disconnect();
+      }
+    });
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+      target.classList.remove('tampil');
+    };
+  }, [aktif]);
+
+  return elemen;
+}
+
 function KartuPeriode({ jadwal }) {
   const { jenis, buka, tutup, status } = jadwal;
   const { judul, isi } = kartuPeriode[jenis];
+  const dibuka = status === 'dibuka';
+  const kartu = useSaatTerlihat(dibuka);
   return (
-    <article className="kartu-periode">
+    <article ref={kartu} className={dibuka ? 'kartu-periode periode-aktif' : 'kartu-periode'}>
       <div className="kartu-atas">
         <span className="bulan">{labelBulan(buka, tutup)}</span>
         <span className={`status-periode ${status}`}>{statusPeriode[status]}</span>
@@ -178,13 +211,13 @@ function KartuPeriode({ jadwal }) {
       <p>{isi}</p>
       <div className="kartu-kaki">
         <strong><img src={icon('calendar')} alt="" width="20" height="20" />{rentang(buka, tutup)}</strong>
-        {status === 'dibuka' && <span>{sisaHari(tutup)} hari lagi</span>}
+        {dibuka && <span>{sisaHari(tutup)} hari lagi</span>}
       </div>
     </article>
   );
 }
 
-function Hero() {
+function Hero({ pengajuanDibuka }) {
   return (
     <section className="hero" aria-labelledby="judul-hero">
       <div className="hero-isi">
@@ -194,13 +227,29 @@ function Hero() {
             SIGMA UG menginformasikan syarat mahasiswa, periode pengajuan surat permohonan magang, konfirmasi penerimaan, hingga konversi mata kuliah magang bagi seluruh mahasiswa Prodi Sistem Informasi.
           </p>
           <div className="hero-aksi">
-            <Link to="/masuk" className="btn-utama">
-              Ajukan Surat Rekomendasi
-              <img src={icon('arrow-right')} alt="" width="22" height="22" />
-            </Link>
-            <a href="#periode" className="btn-garis">
-              <img src={icon('calendar-lg')} alt="" width="20" height="20" />
-              Lihat Periode Magang
+            {pengajuanDibuka ? (
+              <>
+                <Link to="/masuk" className="btn-utama">
+                  Ajukan Surat Rekomendasi
+                  <img src={icon('arrow-right')} alt="" width="22" height="22" />
+                </Link>
+                <a href="#periode" className="btn-garis">
+                  <img src={icon('calendar-lg')} alt="" width="20" height="20" />
+                  Lihat Periode Magang
+                </a>
+              </>
+            ) : (
+              <>
+                <a href="#periode" className="btn-utama">
+                  Lihat Periode Magang
+                  <img src={icon('arrow-right')} alt="" width="22" height="22" />
+                </a>
+                <Link to="/masuk" className="btn-garis">Masuk Mahasiswa</Link>
+              </>
+            )}
+            <a href={WA_GROUP_URL} target="_blank" rel="noopener noreferrer" className="btn-garis btn-wa">
+              <IkonWA />
+              Gabung Grup WhatsApp
             </a>
           </div>
           <ul className="hero-poin">
@@ -303,6 +352,7 @@ function gambarJalur(daftar, jalur) {
 function Tahapan() {
   const daftar = useRef(null);
   const jalur = useRef(null);
+  const alur = useSaatTerlihat();
 
   useEffect(() => {
     const perbarui = () => gambarJalur(daftar.current, jalur.current);
@@ -316,24 +366,12 @@ function Tahapan() {
     return () => ukuran.disconnect();
   }, []);
 
-  useEffect(() => {
-    if (!('IntersectionObserver' in window)) return;
-    const observer = new IntersectionObserver(([entri]) => {
-      if (entri.isIntersecting) {
-        entri.target.classList.add('tampil');
-        observer.disconnect();
-      }
-    });
-    observer.observe(jalur.current.ownerSVGElement);
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <section id="tahapan" className="tahapan wrap">
       <h2>Tahapan Program Magang</h2>
       <p className="tahapan-sub">Lima langkah dari pengajuan surat sampai surat konversi di tangan Anda.</p>
       <div className="alur">
-        <svg className="jalur" aria-hidden="true">
+        <svg ref={alur} className="jalur" aria-hidden="true">
           <path ref={jalur} pathLength="1" />
         </svg>
         <ol ref={daftar} className="langkah">
@@ -430,6 +468,10 @@ function Footer() {
           <p><img src={icon('location')} alt="" width="20" height="20" />{kontak.alamat}</p>
           <p><img src={icon('phone')} alt="" width="16" height="16" />{kontak.telepon}</p>
           <p><img src={icon('mail')} alt="" width="19" height="19" />{kontak.email}</p>
+          <a href={WA_GROUP_URL} target="_blank" rel="noopener noreferrer" className="tautan-wa">
+            <IkonWA ukuran={18} />
+            Grup WhatsApp Magang
+          </a>
         </div>
       </div>
       <p className="hak-cipta">© 2026 Program Studi Sistem Informasi · Fakultas Ilmu Komputer dan Teknologi Informasi · Universitas Gunadarma</p>
@@ -439,12 +481,13 @@ function Footer() {
 
 export default function Landing() {
   const { data: periode, error } = useApi('/publik/periode');
+  const pengajuanDibuka = periode?.jadwal?.some((j) => j.jenis === 'pengajuan' && j.status === 'dibuka');
 
   return (
     <div className="lp">
       <Header />
       <main>
-        <Hero />
+        <Hero pengajuanDibuka={pengajuanDibuka} />
         <Pengumuman periode={periode} galat={error} />
         <Tahapan />
         <Syarat periode={periode} />

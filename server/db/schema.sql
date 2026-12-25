@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS mahasiswa (
   id_mahasiswa SERIAL PRIMARY KEY,
   id_user INTEGER NOT NULL UNIQUE REFERENCES users (id_user),
   npm VARCHAR(10) NOT NULL UNIQUE,
-  ipk NUMERIC(3, 2) NOT NULL CHECK (ipk BETWEEN 0 AND 4),
+  ipk NUMERIC(3, 2) CHECK (ipk IS NULL OR ipk BETWEEN 0 AND 4),
   semester SMALLINT NOT NULL CHECK (semester >= 1),
   no_telepon VARCHAR(15) NOT NULL,
   status_aktif BOOLEAN NOT NULL,
@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS pengajuan_rekomendasi (
   id_pengajuan SERIAL PRIMARY KEY,
   id_mahasiswa INTEGER NOT NULL REFERENCES mahasiswa (id_mahasiswa),
   id_periode INTEGER REFERENCES periode_magang (id_periode),
-  id_kategori INTEGER NOT NULL REFERENCES kategori_perusahaan (id_kategori),
+  id_kategori INTEGER REFERENCES kategori_perusahaan (id_kategori),
   nama_perusahaan VARCHAR(150) NOT NULL,
   kepada VARCHAR(100) NOT NULL,
   alamat_perusahaan TEXT NOT NULL,
@@ -154,11 +154,15 @@ CREATE TABLE IF NOT EXISTS pengajuan_konversi (
 CREATE TABLE IF NOT EXISTS mata_kuliah (
   id_matkul SERIAL PRIMARY KEY,
   kode_mk VARCHAR(15) NOT NULL UNIQUE,
-  nama_mk VARCHAR(50) NOT NULL,
-  sks SMALLINT NOT NULL CHECK (sks BETWEEN 1 AND 6)
+  nama_mk VARCHAR(70) NOT NULL,
+  sks SMALLINT NOT NULL CHECK (sks BETWEEN 1 AND 6),
+  semester SMALLINT CHECK (semester IS NULL OR semester BETWEEN 1 AND 8)
 );
--- mata_kuliah.semester sempat ditambahkan lalu dicabut agar sama dengan SDD v2 (Tabel 12).
-ALTER TABLE mata_kuliah DROP COLUMN IF EXISTS semester;
+ALTER TABLE mata_kuliah ALTER COLUMN nama_mk TYPE VARCHAR(70);
+ALTER TABLE mata_kuliah ADD COLUMN IF NOT EXISTS semester SMALLINT;
+DO $$ BEGIN
+  ALTER TABLE mata_kuliah ADD CONSTRAINT mata_kuliah_semester_sah CHECK (semester IS NULL OR semester BETWEEN 1 AND 8);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 CREATE TABLE IF NOT EXISTS detail_konversi (
   id_detail SERIAL PRIMARY KEY,
@@ -241,6 +245,10 @@ ALTER TABLE dokumen_pengajuan ADD COLUMN IF NOT EXISTS diunggah_pada TIMESTAMPTZ
 ALTER TABLE detail_konversi ADD COLUMN IF NOT EXISTS keterangan VARCHAR(200); -- kolom "Keterangan" pada hasil pemetaan
 
 ALTER TABLE mahasiswa ADD COLUMN IF NOT EXISTS alamat VARCHAR(200); -- tercetak pada surat rekomendasi
+ALTER TABLE mahasiswa ALTER COLUMN ipk DROP NOT NULL;
+ALTER TABLE pengajuan_rekomendasi ADD COLUMN IF NOT EXISTS ipk NUMERIC(3, 2);
+ALTER TABLE pengajuan_rekomendasi ADD COLUMN IF NOT EXISTS semester SMALLINT;
+ALTER TABLE pengajuan_rekomendasi ALTER COLUMN id_kategori DROP NOT NULL; -- formulir mahasiswa tidak lagi memilih kategori perusahaan (SDD tabel 9: FK tanpa Not Null)
 
 -- Desain dosen: pemeriksaan ulang, batas revisi, tanda tangan laporan, riwayat dokumen, notifikasi dosen.
 ALTER TABLE dosen ADD COLUMN IF NOT EXISTS notif_dibaca_pada TIMESTAMPTZ NOT NULL DEFAULT now();
@@ -265,6 +273,14 @@ DROP TABLE IF EXISTS logbook_entri;
 ALTER TABLE dokumen_akhir ADD COLUMN IF NOT EXISTS ringkasan TEXT;
 -- Sinkron dengan SDD v2: kolom yang tidak ada di SDD dihapus. "Menunggu pemeriksaan ulang" dibaca dari riwayat_dokumen (aksi perbaikan).
 ALTER TABLE mahasiswa DROP COLUMN IF EXISTS jumlah_sks;
+-- Satu nomor telepon hanya untuk satu mahasiswa. Dilewati bila data lama masih ada yang kembar (aplikasi tetap menolak yang baru).
+DO $$ BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS mahasiswa_no_telepon_unik ON mahasiswa (no_telepon);
+EXCEPTION WHEN unique_violation THEN
+  RAISE NOTICE 'Nomor telepon kembar: indeks unik belum dibuat.';
+END $$;
+-- Satu akun satu perangkat: sesi Supabase yang sedang memegang akun (aktivitas terakhirnya di users.last_login).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS sesi_id UUID;
 ALTER TABLE dokumen_akhir DROP COLUMN IF EXISTS pernah_perbaikan, DROP COLUMN IF EXISTS ukuran, ALTER COLUMN file_dokumen DROP NOT NULL, ALTER COLUMN nama_asli DROP NOT NULL;
 ALTER TABLE penerimaan_magang DROP COLUMN IF EXISTS nama_surat_penerimaan, DROP COLUMN IF EXISTS ukuran_surat_penerimaan;
 ALTER TABLE pengajuan_konversi DROP COLUMN IF EXISTS nama_silabus, DROP COLUMN IF EXISTS ukuran_silabus;

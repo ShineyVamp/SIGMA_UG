@@ -1,13 +1,14 @@
 // Aturan bisnis SIGMA UG (SRS BR-01..BR-06). Dipakai semua peran; tidak bergantung pada Express.
 export const BATAS_MAGANG = 2; // BR-03
+export const BATAS_PERIODE_REKOMENDASI = 2; // maks. pengajuan surat rekomendasi di 2 periode berbeda
 export const BATAS_KIRIM_MINGGUAN = 3; // anti-spam: maks. kirim/kirim ulang per jenis pengajuan dalam 7 hari
 export const MAKS_BERKAS = 2 * 1024 * 1024; // "PDF maks. 2 MB" (Figma UI-06)
 
-// Dokumen syarat pengajuan surat rekomendasi (Figma UI-06 tahap 2).
+// Dokumen syarat pengajuan surat rekomendasi (semua bersifat opsional dan terisolasi).
 export const DOKUMEN_REKOMENDASI = [
-  { jenis: 'rangkuman_nilai', label: 'Rangkuman Nilai Terakhir', wajib: true },
-  { jenis: 'bukti_pembayaran', label: 'Bukti Pembayaran', wajib: true },
-  { jenis: 'surat_izin_orang_tua', label: 'Surat Izin Orang Tua', wajib: true },
+  { jenis: 'rangkuman_nilai', label: 'Rangkuman Nilai Terakhir', wajib: false },
+  { jenis: 'bukti_pembayaran', label: 'Bukti Pembayaran', wajib: false },
+  { jenis: 'surat_izin_orang_tua', label: 'Surat Izin Orang Tua', wajib: false },
   { jenis: 'contoh_surat_perusahaan', label: 'Contoh Surat Perusahaan', wajib: false },
 ];
 
@@ -47,30 +48,56 @@ const teks = (v, maks) => {
   return t.length > 0 && t.length <= maks;
 };
 
+// NPM = 3 angka kode prodi + 2 angka angkatan (tahun masuk) + 3 angka urut mahasiswa. SIGMA UG khusus Program Studi Sistem Informasi.
+export const NPM_PRODI = ['101', '111', '121', '131', '141', '151', '161', '171', '181', '191'];
+export function validasiNpm(npm) {
+  const n = String(npm ?? '');
+  if (!/^\d{8}$/.test(n)) return 'NPM harus 8 digit angka.';
+  if (!NPM_PRODI.includes(n.slice(0, 3))) return `NPM tidak sesuai. Pendaftaran khusus Program Studi Sistem Informasi (3 angka awal NPM: ${NPM_PRODI.join(', ')}).`;
+  if (Number(n.slice(3, 5)) > new Date().getFullYear() % 100) return 'NPM tidak valid: angkatan (2 angka setelah kode prodi) melebihi tahun ini.';
+  return null;
+}
+
+// Alamat tercetak di surat rekomendasi: 10–200 karakter, memuat huruf, hanya karakter yang lazim pada alamat. Spasi ganda dirapikan.
+export const REGEX_ALAMAT = /^(?=.*[A-Za-z]{3})[A-Za-z0-9 .,/#()'’:&-]{10,200}$/;
+export const rapikanAlamat = (a) => String(a ?? '').trim().replace(/\s+/g, ' ');
+
 // Setiap validator mengembalikan pesan kesalahan pertama, atau null bila sah.
 export function validasiIdentitas(p) {
   if (!teks(p.nama, 60)) return 'Nama wajib diisi (maksimal 60 karakter).';
-  if (!/^\d{8}$/.test(p.npm ?? '')) return 'NPM harus 8 digit angka.';
+  const galatNpm = validasiNpm(p.npm);
+  if (galatNpm) return galatNpm;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email ?? '') || p.email.length > 100) return 'Alamat email tidak valid.';
   return null;
 }
 
 export const validasiTelepon = (v) => (/^08\d{8,11}$/.test(v ?? '') ? null : 'Nomor telepon harus 10–13 digit dan diawali 08.');
 
-// US-02
+export function validasiIpk(v) {
+  if (v === '' || v == null) return 'IPK terakhir wajib diisi.';
+  const ipk = Number(v);
+  if (!Number.isFinite(ipk) || !(ipk >= 0 && ipk <= 4)) return 'IPK harus berada pada rentang 0 sampai 4.';
+  return null;
+}
+
+// US-02 (IPK tidak wajib saat registrasi/profil awal; diisi saat pengajuan surat rekomendasi).
 export function validasiProfil(p) {
-  const ipk = Number(p.ipk);
-  if (p.ipk === '' || p.ipk == null || !(ipk >= 0 && ipk <= 4)) return 'IPK harus berada pada rentang 0 sampai 4.';
+  if (p.ipk !== '' && p.ipk != null) {
+    const ipk = Number(p.ipk);
+    if (!Number.isFinite(ipk) || !(ipk >= 0 && ipk <= 4)) return 'IPK harus berada pada rentang 0 sampai 4.';
+  }
   if (![5, 6, 7].includes(Number(p.semester))) return 'Semester harus 5, 6, atau 7.';
   const tel = validasiTelepon(p.no_telepon);
   if (tel) return tel;
-  if (!teks(p.alamat, 200) || p.alamat.trim().length < 10) return 'Alamat wajib diisi (10–200 karakter).';
+  if (!REGEX_ALAMAT.test(rapikanAlamat(p.alamat))) return 'Alamat tidak valid: 10–200 karakter, memuat huruf, dan hanya berisi huruf, angka, spasi, serta . , / - # ( ) : &.';
   return null;
 }
 
 export function validasiRiwayat(r) {
   if (!teks(r.nama_perusahaan, 150)) return 'Nama perusahaan wajib diisi (maksimal 150 karakter).';
-  if (!Number.isInteger(Number(r.tahun)) || Number(r.tahun) < 2000 || Number(r.tahun) > 2100) return 'Tahun magang tidak valid.';
+  if (!Number.isInteger(Number(r.tahun)) || Number(r.tahun) < 2000) return 'Tahun magang tidak valid.';
+  // Riwayat hanya untuk magang yang sudah berlangsung, jadi tahun tidak boleh di depan hari ini.
+  if (Number(r.tahun) > new Date().getFullYear()) return 'Tahun magang tidak boleh melebihi tahun ini. Riwayat hanya untuk magang yang sudah berlangsung.';
   return null;
 }
 
@@ -80,12 +107,12 @@ const validasiRentang = (b) => {
   return null;
 };
 
-// FR-02 / UI-06 bagian B dan C.
+// FR-02 / UI-06 bagian B dan C. `kategori` = jenis perusahaan yang diizinkan saja (Swasta tidak), sama dengan isi dropdown.
 export function validasiPengajuan(b, kategori) {
   if (!teks(b.nama_perusahaan, 150)) return 'Nama perusahaan wajib diisi (maksimal 150 karakter).';
   if (!teks(b.kepada, 100)) return 'Kolom Kepada / Jabatan wajib diisi (maksimal 100 karakter).';
   if (!teks(b.alamat_perusahaan, 500)) return 'Alamat perusahaan wajib diisi (maksimal 500 karakter).';
-  if (!kategori.some((k) => k.id === Number(b.id_kategori))) return 'Pilih kategori perusahaan.';
+  if (!kategori.some((k) => k.id === Number(b.id_kategori))) return 'Pilih jenis perusahaan yang diizinkan.';
   return validasiRentang(b);
 }
 
@@ -100,28 +127,57 @@ export function validasiPdf(buffer) {
 
 // Daftar syarat pengajuan (BR-02, BR-03). Ambang semester dan IPK diambil dari periode bila ada; bawaannya 5 dan 3.00 (SRS).
 // `label` untuk tampilan "Cek Kelayakan", `gagal` untuk alasan penolakan.
-export function syaratPengajuan(m, jumlahMagang, kategoriDiizinkan = true, periode = null) {
+// `kategoriDiizinkan` null/undefined = pengajuan tanpa kategori (formulir tidak menanyakannya lagi): syarat kategori tidak dinilai.
+export function syaratPengajuan(m, jumlahMagang, kategoriDiizinkan = null, periode = null) {
   const minSemester = periode?.min_semester ?? 5;
   const minIpk = Number(periode?.min_ipk ?? 3);
   return [
     { label: `Semester ${minSemester} atau lebih`, ok: m.semester >= minSemester, gagal: `Semester kurang dari ${minSemester}` },
     { label: 'Mahasiswa berstatus aktif', ok: !!m.status_aktif, gagal: 'Status mahasiswa tidak aktif' },
     { label: 'Tidak ada nilai E', ok: !m.ada_nilai_e, gagal: 'Memiliki nilai E' },
-    { label: `IPK minimal ${minIpk.toFixed(2)}`, ok: m.ipk >= minIpk, gagal: `IPK di bawah ${minIpk.toFixed(2)}` },
+    { label: `IPK minimal ${minIpk.toFixed(2)}`, ok: m.ipk != null && Number(m.ipk) >= minIpk, gagal: m.ipk == null ? 'IPK belum diisi' : `IPK di bawah ${minIpk.toFixed(2)}` },
     { label: 'Tidak pernah cuti', ok: !m.status_cuti, gagal: 'Pernah cuti kuliah' },
     { label: `Magang sebelumnya ${jumlahMagang} dari ${BATAS_MAGANG} kali`, ok: jumlahMagang < BATAS_MAGANG, gagal: `Sudah mengikuti magang ${BATAS_MAGANG} kali` },
-    { label: 'Kategori perusahaan diizinkan', ok: kategoriDiizinkan, gagal: 'Kategori perusahaan tidak diizinkan' },
+    ...(kategoriDiizinkan == null ? [] : [{ label: 'Kategori perusahaan diizinkan', ok: kategoriDiizinkan, gagal: 'Kategori perusahaan tidak diizinkan' }]),
   ];
 }
 
-// "Cek Kelayakan" di halaman pengajuan mahasiswa (UI-06): syarat yang sudah bisa dinilai sebelum kategori perusahaan dipilih. Hanya petunjuk.
-export const cekKelayakan = (m, jumlahMagang, periode) => syaratPengajuan(m, jumlahMagang, true, periode).slice(0, 6).map(({ label, ok }) => ({ label, ok }));
+// "Cek Kelayakan" di halaman pengajuan mahasiswa (UI-06): syarat yang sudah bisa dinilai tanpa kategori perusahaan. Hanya petunjuk.
+export const cekKelayakan = (m, jumlahMagang, periode) => syaratPengajuan(m, jumlahMagang, null, periode).map(({ label, ok }) => ({ label, ok }));
 
 // Tampilan nomor dokumen: REK-2026-0001 (SDD tabel 9 dan 11).
 export const nomorTampil = (kode, iso, id) => `${kode}-${iso.slice(0, 4)}-${String(id).padStart(4, '0')}`;
 
 // FR-03: alasan bila pengajuan tidak memenuhi syarat (kosong = lolos). Data mahasiswa harus sudah diverifikasi sebelum dievaluasi.
 export const evaluasiPengajuan = (m, kategoriDiizinkan, jumlahMagang, periode) => syaratPengajuan(m, jumlahMagang, kategoriDiizinkan, periode).filter((x) => !x.ok).map((x) => x.gagal);
+
+export function cekBatasPeriodeRekomendasi(periodeTerpakaiIds, idPeriodeSekarang) {
+  if (idPeriodeSekarang == null) return null;
+  const unik = [...new Set(periodeTerpakaiIds.filter((x) => x != null))];
+  if (!unik.includes(idPeriodeSekarang) && unik.length >= BATAS_PERIODE_REKOMENDASI) {
+    return `Pengajuan surat rekomendasi maksimal hanya dapat dilakukan di ${BATAS_PERIODE_REKOMENDASI} periode/semester yang berbeda. Anda sudah mengajukan pada ${BATAS_PERIODE_REKOMENDASI} periode sebelumnya.`;
+  }
+  return null;
+}
+
+export function validasiKelayakanAwal({ statusCuti, ipk, sedangCuti, konfirmasiTidakCuti, konfirmasiIpkLayak, periode, wajibKonfirmasi = true }) {
+  const minIpk = Number(periode?.min_ipk ?? 3);
+  if (statusCuti || sedangCuti === true || konfirmasiTidakCuti === false) {
+    return 'Mahasiswa yang sedang atau pernah cuti akademik tidak dapat mengajukan magang.';
+  }
+  if (wajibKonfirmasi && konfirmasiTidakCuti !== true) {
+    return 'Konfirmasi status cuti akademik wajib diisi.';
+  }
+  const galatIpk = validasiIpk(ipk);
+  if (galatIpk) return galatIpk;
+  if (Number(ipk) < minIpk || konfirmasiIpkLayak === false) {
+    return `IPK Anda tidak memenuhi syarat minimal (${minIpk.toFixed(2)}) untuk mengajukan magang.`;
+  }
+  if (wajibKonfirmasi && konfirmasiIpkLayak !== true) {
+    return 'Konfirmasi kelayakan IPK wajib diisi.';
+  }
+  return null;
+}
 
 // FR-09 / UI-16 (formulir "Tambah Periode"). Draft hanya wajib berisi identitas periode; dipublikasikan wajib berisi jadwal lengkap.
 const TANGGAL_OPSIONAL = ['tgl_pengumuman', 'tgl_mulai_pelaksanaan', 'tgl_selesai_pelaksanaan', 'tgl_buka_konversi', 'batas_konversi', 'tgl_buka_dokumen', 'batas_laporan'];
@@ -149,8 +205,12 @@ export function validasiPeriode(p) {
 
 export function validasiMataKuliah(m) {
   if (!/^[A-Za-z0-9-]{3,15}$/.test((m.kode_mk ?? '').trim())) return 'Kode mata kuliah 3–15 karakter (huruf, angka, tanda hubung).';
-  if (!teks(m.nama_mk, 50)) return 'Nama mata kuliah wajib diisi (maksimal 50 karakter).';
+  if (!teks(m.nama_mk, 70)) return 'Nama mata kuliah wajib diisi (maksimal 70 karakter).';
   if (!Number.isInteger(Number(m.sks)) || Number(m.sks) < 1 || Number(m.sks) > 6) return 'SKS harus 1–6.';
+  if (m.semester !== undefined && m.semester !== null && m.semester !== '') {
+    const sem = Number(m.semester);
+    if (!Number.isInteger(sem) || sem < 1 || sem > 8) return 'Semester mata kuliah harus 1–8.';
+  }
   return null;
 }
 
@@ -188,6 +248,18 @@ export function validasiHasilKonversi(baris, matkul) {
 
 export const alasanSah = (a) => ((a ?? '').trim().length >= 5 && a.trim().length <= 500 ? null : 'Alasan penolakan wajib diisi (5–500 karakter).');
 
+// Aturan kata sandi baru (sejak 11 Des 2026), sama dengan client/src/auth/sesi.js. Hanya dicek saat kata sandi dibuat atau
+// diganti, tidak saat masuk, jadi akun lama dengan kata sandi lama tetap bisa masuk. Panjang dihitung per karakter; spasi boleh.
+export function kekuranganSandi(s) {
+  const p = String(s ?? '');
+  return [
+    [[...p].length >= 8, 'minimal 8 karakter'],
+    [/[A-Z]/.test(p), '1 huruf kapital (A-Z)'],
+    [/[0-9]/.test(p), '1 angka (0-9)'],
+    [/[^\p{L}\p{N}\s]/u.test(p), '1 simbol (misalnya ! @ # $ %)'],
+  ].filter(([ok]) => !ok).map(([, kurang]) => kurang);
+}
+
 // Manajemen Akun: pembuatan akun Dosen Pendamping oleh admin.
 export function validasiAkunDosen(d) {
   if (!teks(d.nama, 60)) return 'Nama wajib diisi (maksimal 60 karakter).';
@@ -195,7 +267,9 @@ export function validasiAkunDosen(d) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((d.email ?? '').trim()) || d.email.trim().length > 100) return 'Alamat email tidak valid.';
   const tel = validasiTelepon(d.no_telepon);
   if (tel) return tel;
-  if ((d.password ?? '').length < 8 || d.password.length > 72) return 'Kata sandi awal minimal 8 karakter.';
+  const kurang = kekuranganSandi(d.password);
+  if (kurang.length) return `Kata sandi awal belum memenuhi syarat, masih kurang: ${kurang.join(', ')}.`;
+  if (d.password.length > 72) return 'Kata sandi awal maksimal 72 karakter.';
   return null;
 }
 

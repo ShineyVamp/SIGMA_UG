@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buatApp } from '../app.js';
+import { seedMataKuliah } from '../scripts/siapkan-db.js';
 import { buatDbUji, storageUji } from './dbUji.js';
 
 const db = await buatDbUji();
 const storage = storageUji();
 const identitas = {};
 const dibuat = [];
-const akunUji = { async buat({ email }) { if (email === 'ada@uji.test') throw new Error('EMAIL_ADA'); const id = `11111111-1111-4111-8111-${String(dibuat.length + 1).padStart(12, '0')}`; dibuat.push(id); return id; }, async hapus() {} };
+const akunUji = { async buat({ email }) { if (email === 'ada@uji.test') throw new Error('EMAIL_ADA'); const id = `11111111-1111-4111-8111-${String(dibuat.length + 1).padStart(12, '0')}`; dibuat.push(id); return id; }, dihapus: [], async hapus(id) { this.dihapus.push(id); }, kirim: [], sudah: true, async kirimVerifikasi(email) { this.kirim.push(email); }, async terverifikasi() { return this.sudah; } };
 const server = buatApp({ db, storage, verifikasi: async (t) => identitas[t] ?? null, akun: akunUji }).listen(0);
 test.after(() => server.close());
 
@@ -33,7 +34,7 @@ async function akun(token, email, peran) {
 async function mahasiswa(token, email, npm, { ipk = 3.5, verifikasi = 'terverifikasi', semester = 7, e = false } = {}) {
   const id_user = await akun(token, email, 'mahasiswa');
   const { rows: [m] } = await db.query(`INSERT INTO mahasiswa (id_user, npm, ipk, semester, no_telepon, status_aktif, status_cuti, ada_nilai_e, status_verifikasi)
-    VALUES ($1, $2, $3, $4, '081200000000', true, false, $5, $6) RETURNING id_mahasiswa`, [id_user, npm, ipk, semester, e, verifikasi]);
+    VALUES ($1, $2, $3, $4, '08120' || $7, true, false, $5, $6) RETURNING id_mahasiswa`, [id_user, npm, ipk, semester, e, verifikasi, npm.slice(-6)]);
   return m.id_mahasiswa;
 }
 async function pengajuan(idMhs, status = 'diajukan', kategori = 2) {
@@ -108,7 +109,16 @@ test('setujui satu pengajuan bersyarat, minta perbaikan mengembalikan ke mahasis
   assert.deepEqual([lihat.status, lihat.alasan_penolakan], ['draft', 'Rangkuman nilai tidak terbaca']);
   const detail = (await ADM('GET', `/rekomendasi/${ok}`)).data;
   assert.ok(detail.syarat.daftar.every((x) => x.ok));
-  await db.query("UPDATE pengajuan_rekomendasi SET status = 'ditolak' WHERE id_pengajuan = ANY($1)", [[ok, buruk, balik]]); // bersihkan agar tes berikutnya tidak terpengaruh
+
+  // pengajuan lama tanpa kategori (tersimpan saat dropdown sempat dihapus): tetap tampil di daftar, syarat kategori tidak dinilai, bisa disetujui
+  const tanpaKategori = await pengajuan(A, 'diajukan', null);
+  assert.ok((await ADM('GET', '/rekomendasi?status=diajukan')).data.some((x) => x.id === tanpaKategori));
+  const dTanpa = (await ADM('GET', `/rekomendasi/${tanpaKategori}`)).data;
+  assert.equal(dTanpa.kategori, null);
+  assert.equal(dTanpa.syarat.daftar.some((x) => x.label === 'Kategori perusahaan diizinkan'), false);
+  assert.equal(dTanpa.syarat.lolos, true);
+  assert.equal((await ADM('POST', `/rekomendasi/${tanpaKategori}/setujui`)).status, 200);
+  await db.query("UPDATE pengajuan_rekomendasi SET status = 'ditolak' WHERE id_pengajuan = ANY($1)", [[ok, buruk, balik, tanpaKategori]]); // bersihkan agar tes berikutnya tidak terpengaruh
 });
 
 test('persetujuan menerbitkan surat PDF bernomor yang bisa diunduh mahasiswa', async () => {
@@ -255,29 +265,55 @@ test('monitoring, notifikasi, dan status periode', async () => {
 });
 
 test('manajemen akun dosen', async () => {
-  const baru = { nama: 'Dosen Baru', nidn: '0412088502', email: 'baru@uji.test', no_telepon: '081234567890', password: 'sandi-awal-1' };
+  const baru = { nama: 'Dosen Baru', nidn: '0412088502', email: 'baru@uji.test', no_telepon: '081234567890', password: 'Sandi-awal-1' };
   assert.equal((await ADM('POST', '/akun/dosen', { ...baru, password: 'pendek' })).status, 400);
+  for (const lemah of ['sandi-awal-1', 'Sandi-awal', 'Sandiawal1', 'S-a 1']) { // tanpa kapital, tanpa angka, tanpa simbol, kurang dari 8
+    assert.match((await ADM('POST', '/akun/dosen', { ...baru, password: lemah })).data.error, /belum memenuhi syarat/);
+  }
   assert.equal((await ADM('POST', '/akun/dosen', { ...baru, email: 'ada@uji.test' })).status, 409);
   assert.equal((await ADM('POST', '/akun/dosen', { ...baru, nidn: '0312088501' })).status, 409);
-  assert.equal((await ADM('POST', '/akun/dosen', baru)).status, 201);
+  const dibuatBaru = await ADM('POST', '/akun/dosen', baru);
+  assert.deepEqual([dibuatBaru.status, dibuatBaru.data.email_terkirim], [201, true]);
+  assert.deepEqual(akunUji.kirim, ['baru@uji.test']); // email verifikasi dikirim saat akun dibuat
   const daftar = (await ADM('GET', '/akun/dosen?q=baru')).data;
   assert.equal(daftar.length, 1);
   assert.equal((await ADM('PUT', `/akun/${daftar[0].id_user}/aktif`, { aktif: false })).status, 200);
   assert.equal((await ADM('GET', '/akun/dosen?status=nonaktif')).data.length, 1);
   assert.equal((await ADM('PUT', `/akun/${idAdminUser}/aktif`, { aktif: false })).status, 409); // bukan akun sendiri
   assert.equal((await ADM('GET', '/dosen')).data.some((d) => d.nidn === baru.nidn), false); // nonaktif tidak bisa dipilih
+
+  // verifikasi email: status terbaca dari Supabase, kirim ulang hanya untuk email yang belum terverifikasi
+  const { id_user } = daftar[0];
+  assert.equal((await ADM('GET', '/akun/dosen?q=baru')).data[0].email_terverifikasi, true);
+  assert.equal((await ADM('POST', `/akun/dosen/${id_user}/verifikasi-ulang`)).status, 409);
+  akunUji.sudah = false;
+  assert.equal((await ADM('GET', '/akun/dosen?q=baru')).data[0].email_terverifikasi, false);
+  assert.equal((await ADM('POST', `/akun/dosen/${id_user}/verifikasi-ulang`)).status, 200);
+  assert.deepEqual(akunUji.kirim, ['baru@uji.test', 'baru@uji.test']);
+  akunUji.sudah = null; // akun login hilang dari Supabase Auth
+  assert.equal((await ADM('GET', '/akun/dosen?q=baru')).data[0].email_terverifikasi, null);
+  assert.match((await ADM('POST', `/akun/dosen/${id_user}/verifikasi-ulang`)).data.error, /tidak ditemukan/);
+  akunUji.sudah = true;
+  assert.equal((await ADM('POST', '/akun/dosen/999999/verifikasi-ulang')).status, 404);
 });
 
-test('NPM: cek ketersediaan untuk pendaftaran, lepas NPM hanya bila akun belum punya pengajuan', async () => {
-  const pengisiIseng = await mahasiswa('t-iseng', 'iseng@uji.test', '19990101', { verifikasi: 'menunggu' });
-  const sudahAjukan = await mahasiswa('t-ada', 'ada2@uji.test', '19990102');
+test('NPM dan nomor telepon: cek saat daftar, NPM harus berkode prodi Sistem Informasi, lepas NPM hanya bila belum punya pengajuan', async () => {
+  const pengisiIseng = await mahasiswa('t-iseng', 'iseng@uji.test', '11124101', { verifikasi: 'menunggu' });
+  const sudahAjukan = await mahasiswa('t-ada', 'ada2@uji.test', '11124102');
   await pengajuan(sudahAjukan);
-  assert.equal((await req(null, 'GET', '/publik/npm/19990101')).data.tersedia, false);
-  assert.equal((await req(null, 'GET', '/publik/npm/11120009')).data.tersedia, true);
+  assert.equal((await req(null, 'GET', '/publik/npm/11124101')).data.tersedia, false);
+  assert.equal((await req(null, 'GET', '/publik/npm/11124109')).data.tersedia, true);
   assert.equal((await req(null, 'GET', '/publik/npm/1234')).status, 400);
+  const bukanSI = await req(null, 'GET', '/publik/npm/19990109'); // 199 bukan kode prodi Sistem Informasi
+  assert.equal(bukanSI.status, 400);
+  assert.match(bukanSI.data.error, /Sistem Informasi/);
+  assert.equal((await req(null, 'GET', '/publik/npm/11999109')).status, 400); // angkatan 99 melebihi tahun ini
+  assert.equal((await req(null, 'GET', '/publik/telepon/08120124101')).data.tersedia, false);
+  assert.equal((await req(null, 'GET', '/publik/telepon/081299999999')).data.tersedia, true);
+  assert.equal((await req(null, 'GET', '/publik/telepon/123')).status, 400);
   assert.equal((await ADM('POST', `/mahasiswa/${sudahAjukan}/lepas-npm`)).status, 409);
   assert.equal((await ADM('POST', `/mahasiswa/${pengisiIseng}/lepas-npm`)).status, 200);
-  assert.equal((await req(null, 'GET', '/publik/npm/19990101')).data.tersedia, true);
+  assert.equal((await req(null, 'GET', '/publik/npm/11124101')).data.tersedia, true);
   const { rows: [u] } = await db.query("SELECT is_aktif FROM users WHERE email = 'iseng@uji.test'");
   assert.equal(u.is_aktif, false);
 });
@@ -300,6 +336,26 @@ test('profil admin: lihat profil dan ubah nomor telepon', async () => {
   assert.equal((await ADM('PUT', '/profil', { no_telepon: '1234' })).status, 400);
   assert.equal((await ADM('PUT', '/profil', { no_telepon: '081311112222' })).status, 200);
   assert.equal((await ADM('GET', '/profil')).data.no_telepon, '081311112222');
+});
+
+test('mata kuliah: edit hanya kode dan semester, nama dan SKS terkunci', async () => {
+  const mk = (await ADM('POST', '/mata-kuliah', { kode_mk: 'ED101', nama_mk: 'Uji Edit', sks: 3, semester: 5 })).data;
+  await ADM('POST', '/mata-kuliah', { kode_mk: 'ED102', nama_mk: 'Uji Edit Lain', sks: 2, semester: 6 });
+
+  // kode dinormalkan huruf besar; sks dan nama_mk dari permintaan diabaikan (SKS tetap baku)
+  const baru = await ADM('PUT', `/mata-kuliah/${mk.id}`, { kode_mk: ' ed201 ', semester: 6, sks: 6, nama_mk: 'Diganti' });
+  assert.equal(baru.status, 200);
+  assert.deepEqual([baru.data.kode_mk, baru.data.semester, baru.data.sks, baru.data.nama_mk], ['ED201', 6, 3, 'Uji Edit']);
+  const semester6 = (await ADM('GET', '/mata-kuliah?semester=6')).data;
+  assert.deepEqual(semester6.filter((x) => x.id === mk.id).map((x) => [x.kode_mk, x.sks]), [['ED201', 3]]); // tersimpan, tampil di daftar semester baru
+  assert.equal((await ADM('GET', '/mata-kuliah?semester=5')).data.some((x) => x.id === mk.id), false);
+
+  assert.equal((await ADM('PUT', `/mata-kuliah/${mk.id}`, { kode_mk: 'ED201', semester: 9 })).status, 400); // semester 1-8
+  assert.equal((await ADM('PUT', `/mata-kuliah/${mk.id}`, { kode_mk: 'x', semester: 5 })).status, 400); // kode 3-15 karakter
+  assert.equal((await ADM('PUT', `/mata-kuliah/${mk.id}`, { semester: 5 })).status, 400); // kode wajib
+  assert.equal((await ADM('PUT', `/mata-kuliah/${mk.id}`, { kode_mk: 'ed102', semester: 6 })).status, 409); // kode sudah dipakai mata kuliah lain
+  assert.equal((await ADM('PUT', '/mata-kuliah/999999', { kode_mk: 'ED999', semester: 5 })).status, 404);
+  assert.equal((await req('t-a', 'PUT', `/admin/mata-kuliah/${mk.id}`, { kode_mk: 'ED300', semester: 5 })).status, 403); // bukan admin
 });
 
 test('kategori perusahaan: tambah, ubah status izin, dan jaga yang masih dipakai', async () => {
@@ -358,3 +414,88 @@ test('template surat: bawaan, validasi format, aktifkan kustom dan terbitkan sur
   assert.equal(storage.isi.has(nganggur.file_template), false);
 });
 
+
+test('hapus akun: mahasiswa beserta datanya, dosen tanpa riwayat; dosen berriwayat dan admin ditolak', async () => {
+  const hitung = async (sql, p) => (await db.query(sql, p)).rows[0].n;
+  // mahasiswa dengan pengajuan, dokumen pendukung (berkas storage), dan riwayat status
+  const idMhs = await mahasiswa('t-hapus', 'hapus@uji.test', '11124301');
+  const idPengajuan = await pengajuan(idMhs);
+  const lokasi = await storage.simpan(Buffer.from('%PDF-1.4'), 'uji/hapus');
+  await db.query("INSERT INTO dokumen_pengajuan (id_pengajuan, jenis_dokumen, file_dokumen, nama_asli, ukuran) VALUES ($1, 'rangkuman_nilai', $2, 'a.pdf', 8)", [idPengajuan, lokasi]);
+  await db.query("INSERT INTO riwayat_status (jenis_objek, id_objek, status_baru) VALUES ('pengajuan_rekomendasi', $1, 'diajukan')", [idPengajuan]);
+  const { rows: [u] } = await db.query("SELECT id_user, auth_id FROM users WHERE email = 'hapus@uji.test'");
+  assert.equal((await ADM('DELETE', `/akun/${u.id_user}`)).data.auth_dihapus, true);
+  assert.deepEqual([
+    await hitung('SELECT count(*)::int AS n FROM users WHERE id_user = $1', [u.id_user]),
+    await hitung('SELECT count(*)::int AS n FROM mahasiswa WHERE id_mahasiswa = $1', [idMhs]),
+    await hitung('SELECT count(*)::int AS n FROM pengajuan_rekomendasi WHERE id_pengajuan = $1', [idPengajuan]),
+    await hitung("SELECT count(*)::int AS n FROM riwayat_status WHERE jenis_objek = 'pengajuan_rekomendasi' AND id_objek = $1", [idPengajuan]),
+  ], [0, 0, 0, 0]);
+  assert.equal(storage.isi.has(lokasi), false); // berkas storage ikut dihapus
+  assert.ok(akunUji.dihapus.includes(u.auth_id)); // dan akun login di Supabase Auth
+  assert.equal((await ADM('DELETE', `/akun/${u.id_user}`)).status, 404); // sudah tidak ada
+
+  // dosen tanpa riwayat bisa dihapus; dosen yang sudah membimbing ditolak
+  const idDosenBaru = await akun('t-dosen-hapus', 'dosenhapus@uji.test', 'dosen');
+  await db.query("INSERT INTO dosen (id_user, nidn, no_telepon) VALUES ($1, '0912088599', '081200009999')", [idDosenBaru]);
+  assert.equal((await ADM('DELETE', `/akun/${idDosenBaru}`)).status, 200);
+  assert.equal(await hitung('SELECT count(*)::int AS n FROM dosen WHERE id_user = $1', [idDosenBaru]), 0);
+  const dibimbing = await ADM('DELETE', `/akun/${idDosenUser}`);
+  assert.equal(dibimbing.status, 409);
+  assert.match(dibimbing.data.error, /Nonaktifkan/);
+
+  // akun admin tidak bisa dihapus lewat fitur ini
+  assert.equal((await ADM('DELETE', `/akun/${idAdminUser}`)).status, 404);
+});
+
+test('filter mata kuliah sesuai semester mahasiswa, notifikasi PTA/ATA utuh, & batas 2 periode di sisi admin', async () => {
+  // Notifikasi periode menampilkan PTA/ATA + tahun secara penuh
+  const besok = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const awal = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
+  await db.query("UPDATE riwayat_status SET diubah_pada = now() - interval '2 days'");
+  await db.query("UPDATE dokumen_akhir SET diunggah_pada = now() - interval '2 days'");
+  await db.query('UPDATE periode_magang SET tahun_akademik = $1, tgl_buka = $2, tgl_tutup = $3', ['PTA 2026/2027', awal, besok]);
+  const notif = (await ADM('GET', '/notifikasi')).data;
+  assert.ok(notif.item.some((x) => x.nama === 'Periode PTA 2026/2027'));
+
+  // Filter mata kuliah per semester & penolakan lintas semester pada konversi SKS
+  const mkSem5 = (await ADM('POST', '/mata-kuliah', { kode_mk: 'AK051001', nama_mk: 'Sistem Operasi Sem 5', sks: 3, semester: 5 })).data;
+  const mkSem6 = (await ADM('POST', '/mata-kuliah', { kode_mk: 'AK061001', nama_mk: 'Data Mining Sem 6', sks: 3, semester: 6 })).data;
+  assert.equal(mkSem5.semester, 5);
+  const hanyaSem5 = (await ADM('GET', '/mata-kuliah?semester=5')).data;
+  assert.ok(hanyaSem5.some((x) => x.id === mkSem5.id));
+  assert.equal(hanyaSem5.some((x) => x.id === mkSem6.id), false);
+
+  const mSem5 = await mahasiswa('t-sem5', 'sem5@uji.test', '11124505', { semester: 5 });
+  const rekSem5 = await pengajuan(mSem5, 'diterbitkan');
+  const { rows: [pen5] } = await db.query("INSERT INTO penerimaan_magang (id_pengajuan, posisi, tgl_mulai, tgl_selesai, file_surat_penerimaan, pilih_konversi, status) VALUES ($1, 'Analyst', '2027-01-04', '2027-04-02', 'x.pdf', true, 'diterima_perusahaan') RETURNING id_penerimaan", [rekSem5]);
+  const { rows: [kv5] } = await db.query("INSERT INTO pengajuan_konversi (id_penerimaan, file_silabus, status) VALUES ($1, 's.pdf', 'ditinjau') RETURNING id_konversi", [pen5.id_penerimaan]);
+  assert.equal((await ADM('POST', `/konversi/${kv5.id_konversi}/hasil`, { matkul: [{ id_matkul: mkSem6.id, sks_diakui: 3 }] })).status, 400);
+  assert.equal((await ADM('POST', `/konversi/${kv5.id_konversi}/hasil`, { matkul: [{ id_matkul: mkSem5.id, sks_diakui: 3 }] })).status, 200);
+
+  // Admin juga menegakkan batas 2 periode berbeda saat validasi/setujui
+  const [{ id_periode: per1 }] = (await db.query('SELECT id_periode FROM periode_magang ORDER BY id_periode DESC LIMIT 1')).rows;
+  const { rows: [{ id_periode: per2 }] } = await db.query("INSERT INTO periode_magang (tahun_akademik, gelombang, nama_periode, semester, tgl_buka, tgl_tutup, batas_konversi, batas_laporan, status) VALUES ('ATA 2026/2027', 1, 'G2', 'Genap', '2027-01-01', '2027-03-01', '2027-04-01', '2027-06-01', 'dipublikasikan') RETURNING id_periode");
+  const { rows: [{ id_periode: per3 }] } = await db.query("INSERT INTO periode_magang (tahun_akademik, gelombang, nama_periode, semester, tgl_buka, tgl_tutup, batas_konversi, batas_laporan, status) VALUES ('PTA 2027/2028', 1, 'G3', 'Ganjil', '2027-07-01', '2027-09-01', '2027-10-01', '2027-12-01', 'dipublikasikan') RETURNING id_periode");
+  const mBts = await mahasiswa('t-bts', 'bts@uji.test', '11124506', { semester: 6 });
+  await db.query("INSERT INTO pengajuan_rekomendasi (id_mahasiswa, id_periode, id_kategori, nama_perusahaan, kepada, alamat_perusahaan, tgl_mulai, tgl_selesai, status) VALUES ($1, $2, 2, 'P1', 'HR', 'Depok', '2027-01-01', '2027-03-01', 'diterbitkan'), ($1, $3, 2, 'P2', 'HR', 'Depok', '2027-04-01', '2027-06-01', 'diajukan')", [mBts, per1, per2]);
+  const { rows: [pKe3] } = await db.query("INSERT INTO pengajuan_rekomendasi (id_mahasiswa, id_periode, id_kategori, nama_perusahaan, kepada, alamat_perusahaan, tgl_mulai, tgl_selesai, status) VALUES ($1, $2, 2, 'P3', 'HR', 'Depok', '2027-08-01', '2027-10-01', 'diajukan') RETURNING id_pengajuan", [mBts, per3]);
+  const setujuP3 = await ADM('POST', `/rekomendasi/${pKe3.id_pengajuan}/setujui`, {});
+  assert.equal(setujuP3.status, 409);
+  assert.match(setujuP3.data.error, /2 periode/);
+
+  // Verifikasi nama MK 70 karakter di endpoint admin & seed 28 MK Reguler+SARMAG (idempoten, tanpa hapus tanda bintang)
+  assert.equal((await ADM('POST', '/mata-kuliah', { kode_mk: 'MK70TEST', nama_mk: 'A'.repeat(70), sks: 2, semester: 7 })).status, 201);
+  assert.equal((await ADM('POST', '/mata-kuliah', { kode_mk: 'MK71TEST', nama_mk: 'A'.repeat(71), sks: 2, semester: 7 })).status, 400);
+
+  const dbSeed = await buatDbUji();
+  assert.equal(await seedMataKuliah(dbSeed), 28);
+  assert.equal(await seedMataKuliah(dbSeed), 28); // idempoten
+  const { rows: rowsSeed } = await dbSeed.query('SELECT kode_mk, nama_mk, sks, semester FROM mata_kuliah ORDER BY semester, kode_mk');
+  assert.equal(rowsSeed.length, 28);
+  assert.equal(rowsSeed.filter((x) => x.semester === 5).length, 8);
+  assert.equal(rowsSeed.filter((x) => x.semester === 6).length, 9);
+  assert.equal(rowsSeed.filter((x) => x.semester === 7).length, 11);
+  assert.equal(rowsSeed.find((x) => x.kode_mk === 'PB011206').nama_mk, 'Etika dan Profesionalisme Teknologi Sistem Informasi');
+  assert.equal(rowsSeed.find((x) => x.kode_mk === 'AK011305').nama_mk, 'Interaksi Manusia dan Komputer */**');
+});

@@ -150,7 +150,7 @@ Gua cuma ngecek teksnya, tampilan visualnya belum gua lihat. Buka PDF hasilnya, 
 - Logo kop (`server/templates/logo-gunadarma.jpg`) kecil, minta file bagus ke prodi.
 - **Tanda tangan digital laporan** itu pengesahan internal (blok + sidik jari SHA-256), bukan e-sign tersertifikasi. Kalau kampus butuh yang legal (BSrE/Tilaka), ganti isi `server/ttd.js`. Surat rekomendasi/konversi masih ditandatangani basah.
 
-**Template laporan akhir belum ada.** Figma mahasiswa punya tombol "Unduh Template Laporan Akhir", tapi prodi belum ngasih filenya. Taruh di `server/templates/Template_Laporan_Akhir.docx`, tombolnya otomatis aktif (sekarang tampil "Belum disediakan prodi").
+**Template laporan akhir sudah ada** di `server/templates/Template_Laporan_Akhir.docx` (disusun dari halaman 13–32 `docs/Pedoman Magang SI.pdf`, tanpa elemen hijau). Tombol "Unduh Template Laporan Akhir" otomatis aktif; kalau berkasnya dihapus, tombol kembali menampilkan "Belum disediakan prodi".
 
 ### 4. Data asli yang harus diisi (jangan dummy)
 - **Mata kuliah:** admin isi lewat Pemetaan → Kelola. Sekarang kosong.
@@ -222,5 +222,23 @@ Acuan: `docs/template/Surat Rekomendasi/` (GUIDE PENGISIAN SURAT REKOM.docx, con
 - **Surat konversi**: tidak ada TTD digital (ditandatangani basah). Kolom SEM diisi semester mahasiswa, karena SDD tidak menyimpan semester per mata kuliah (panduan meminta "semester matkul di database").
 - **Mahasiswa**: tidak membuat surat apa pun, hanya tombol Unduh (langsung mengunduh PDF).
 - **Database**: tidak ada tabel atau kolom baru (tetap sama dengan SDD v2). Nomor surat memakai `surat.nomor_surat`, TTD tidak disimpan di database.
+
+## Revisi web (sisi mahasiswa, admin, dosen)
+
+- **Template laporan akhir** (tab Laporan Akhir, mahasiswa): sekarang `server/templates/Template_Laporan_Akhir.docx` (halaman 13–32 Pedoman Magang SI: sampul, lembar pengesahan, abstrak, kata pengantar, daftar isi otomatis, BAB I–V, daftar pustaka, lampiran/form penilaian/rubrik/logbook; margin 4/3/3/3 cm, Times New Roman 12, tanpa warna hijau). Berkas contoh Luqman (`Template_Laporan_Akhir.pdf`) dihapus dari `server/templates/`; salinannya tetap ada di `docs/`.
+- **Pedoman Magang SI** (mahasiswa, halaman Dokumen Magang): satu tombol "Baca / Unduh Pedoman Magang SI" di kepala halaman (semua tab, juga sebelum ada magang) membuka `server/templates/Pedoman_Magang_SI.pdf` di tab baru lewat `GET /api/mahasiswa/dokumen-magang/pedoman`.
+- **Dropdown Jenis perusahaan kembali ada** di formulir Surat Rekomendasi (wajib), tapi isinya hanya kategori yang diizinkan (`is_diizinkan`), jadi **Swasta tidak muncul**. Server menolak kategori kosong atau yang tidak diizinkan (400), dan draft lama tanpa kategori harus disimpan ulang dengan jenis perusahaan sebelum bisa dikirim. Kolom `pengajuan_rekomendasi.id_kategori` tetap boleh kosong (migrasi `DROP NOT NULL` di `schema.sql`) karena ada pengajuan yang tersimpan saat dropdown sempat dihapus; `npm run db:siapkan` tetap wajib dijalankan sekali sebelum/bersamaan deploy.
+- **Aturan kata sandi baru (sejak 11 Des 2026):** minimal 8 karakter (dihitung per karakter, spasi boleh), minimal 1 huruf kapital, 1 angka, dan 1 simbol. Berlaku saat daftar akun mahasiswa, atur ulang kata sandi, ubah kata sandi di profil, tambah akun dosen oleh admin, dan skrip `buat-akun.js`. Bila belum memenuhi, muncul popup peringatan dan form tidak dikirim. Saat masuk tidak dicek, jadi akun lama dengan kata sandi lama tetap bisa masuk. Daftar akun dan reset kata sandi langsung ke Supabase, jadi pengecekan itu hanya di klien; untuk penegakan di sisi server, atur juga Password Requirements di dashboard Supabase.
+- **Mata kuliah (admin)**: tombol Edit di tiap baris; hanya **Kode** dan **Semester** yang bisa diubah (`PUT /api/admin/mata-kuliah/:id`), Nama dan SKS terkunci (SKS dari permintaan diabaikan server). Kode harus unik (409 bila kembar). Hati-hati: `npm run db:siapkan` menjalankan seed mata kuliah dengan `ON CONFLICT (kode_mk) DO UPDATE`, jadi menjalankannya lagi mengembalikan semester ke nilai seed dan memunculkan lagi kode lama yang sudah diedit.
+- **Upload dokumen rekomendasi** (langkah 2): ditandai jelas **OPSIONAL dan bisa di-skip** (banner, label per dokumen, catatan bawah); tombol "Ajukan Pengajuan" tidak bergantung pada unggahan.
+- **Grup WhatsApp di Landing Page**: tombol di hero dan tautan di footer, `target="_blank" rel="noopener noreferrer"`. Link-nya dari `client/src/konfigurasi.js` (`WA_GROUP_URL`): isi `VITE_WA_GROUP_URL` di `client/.env` dan di Environment Variables Vercel, atau ganti nilai bawaannya (sekarang masih placeholder).
+- **Nomor telepon mahasiswa unik**: dicek saat daftar (`GET /api/publik/telepon/:no`), saat simpan data diri (409), dan lewat indeks `mahasiswa_no_telepon_unik`. **Indeks belum terbentuk di Supabase karena ada 2 pasang nomor kembar** (Zaldi/Zalls dan Raden Arya/Judi). Ganti salah satu nomor di tiap pasang, lalu jalankan `npm run db:siapkan` lagi.
+- **NPM**: 3 angka awal harus kode Sistem Informasi (101, 111, 121, 131, 141, 151, 161, 171, 181, 191), 2 angka angkatan tidak boleh lebih dari tahun ini. Ditolak sejak langkah 1 pendaftaran. Akun lama dengan NPM `21123123` tidak ikut diubah.
+- **Alamat**: divalidasi regex (10–200 karakter, memuat huruf, karakter lazim alamat), spasi ganda dirapikan.
+- **Riwayat magang**: tahun tidak boleh melebihi tahun ini. Riwayat hanya menyimpan tahun (SDD), jadi bulan di depan hari ini tidak bisa dibedakan dalam tahun berjalan.
+- **Satu akun satu perangkat** (semua peran): `users.sesi_id` (kolom baru) menyimpan sesi yang memegang akun, `users.last_login` dipakai sebagai aktivitas terakhir (denyut klien tiap 2 menit). Perangkat kedua ditolak dengan pesan di halaman masuk. Keluar melepas akun; peramban ditutup tanpa keluar = akun bebas setelah 5 menit.
+- **Verifikasi email dosen**: akun dibuat belum terkonfirmasi dan Supabase mengirim tautan ke email dosen. Admin melihat status "Email belum diverifikasi" dan tombol Kirim Ulang Verifikasi. Supabase perlu SMTP yang jalan (SMTP bawaan sangat dibatasi). Untuk produksi isi `APP_URL` di `server/.env`.
+- **Notifikasi**: klik "Lihat Detail" menghilangkan titik merah item itu (disimpan di peramban); "Tandai Semua Dibaca" tetap lewat server.
+- **Lain-lain**: panduan sekarang menyorot menu Dashboard (bukan logo), tombol "Lihat data diri" di pemeriksaan rekomendasi jadi tombol ungu gelap, alamat di profil dipindah ke bawah IPK/semester/telepon dalam kotak lebih besar.
 
 Acuan aturan bisnis: `docs/` (Definisi, SRS, SDD). Peta folder dan cara jalanin: README.

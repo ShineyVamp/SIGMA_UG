@@ -5,12 +5,13 @@
 // Bila email sudah terdaftar, akunnya dipakai ulang dan hanya peran/profilnya yang diatur.
 import { createClient } from '@supabase/supabase-js';
 import { dbDariUrl } from '../db.js';
+import { kekuranganSandi } from '../rules.js';
 
 const [peran, email, nama, password, nomorInduk, ...sisa] = process.argv.slice(2);
 const jabatan = peran === 'admin' ? sisa[0] : null;
 const telepon = peran === 'admin' ? sisa[1] : sisa[0];
-if (!['admin', 'dosen'].includes(peran) || !email || !nama || !password || !nomorInduk || !telepon || (peran === 'admin' && !jabatan) || password.length < 8) {
-  console.error('Pemakaian: lihat komentar di atas berkas ini. Kata sandi minimal 8 karakter.');
+if (!['admin', 'dosen'].includes(peran) || !email || !nama || !password || !nomorInduk || !telepon || (peran === 'admin' && !jabatan) || kekuranganSandi(password).length) {
+  console.error('Pemakaian: lihat komentar di atas berkas ini. Kata sandi minimal 8 karakter, dengan huruf kapital, angka, dan simbol.');
   process.exit(1);
 }
 
