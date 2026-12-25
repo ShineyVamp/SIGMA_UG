@@ -2,7 +2,8 @@ import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — konversi SKS (FR-06, FR-07, FR-08).
 // Alur: periksa berkas (diajukan → ditinjau) → pemetaan mata kuliah dan SKS → "Setujui Konversi" menerbitkan surat konversi (→ diterbitkan).
 // Dosen pendamping ditetapkan terpisah di Penugasan Dosen (admin/Penugasan.jsx).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { periksaPemetaan } from './pemetaan';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, unduhBerkas, useAksi, useApi } from '../api';
 import Badge from '../components/Badge.jsx';
@@ -253,6 +254,7 @@ export function PemetaanKonversi() {
   const [baris, setBaris] = useState(null); // [{ id_matkul, sks_diakui, keterangan }] — terisi dari data server sekali
   const [alasan, setAlasan] = useState('');
   const [dialog, setDialog] = useState(null); // 'setuju' | 'tolak'
+  const hasil = useRef(null);
   const [tersimpan, setTersimpan] = useState(false);
   const { sibuk, galat, jalan } = useAksi();
 
@@ -262,8 +264,18 @@ export function PemetaanKonversi() {
 
   const awal = k.matkul.map((x) => ({ id_matkul: x.id_matkul, sks_diakui: x.sks_diakui, keterangan: x.keterangan }));
   const isi = baris ?? awal;
-  const mk = (idm) => daftar.find((x) => x.id === idm) ?? k.matkul.find((x) => x.id_matkul === idm);
-  const total = isi.reduce((t, b) => t + (Number(b.sks_diakui) || 0), 0);
+  const katalog = new Map(k.matkul.map((m) => [Number(m.id_matkul), m]));
+  for (const m of daftar) katalog.set(Number(m.id), m);
+  const masalah = periksaPemetaan(isi, katalog, k.mahasiswa.semester);
+  const sah = isi.length > 0 && !masalah.some(Boolean);
+  const total = sah ? isi.reduce((t, b) => t + Number(b.sks_diakui), 0) : '—';
+
+  function jikaSah(aksi) {
+    if (sibuk) return;
+    if (sah) return aksi();
+    hasil.current?.querySelector('[aria-invalid="true"]')?.focus();
+  }
+
   const ubah = (fn) => { setBaris((prev) => fn(prev ?? awal)); setTersimpan(false); };
   const tambah = (m) => ubah((b) => [...b, { id_matkul: m.id, sks_diakui: m.sks, keterangan: '' }]);
   const simpan = () => api(`/admin/konversi/${id}/hasil`, { method: 'POST', body: { matkul: isi.map((b) => ({ id_matkul: b.id_matkul, sks_diakui: Number(b.sks_diakui), keterangan: b.keterangan })) } });
@@ -288,7 +300,7 @@ export function PemetaanKonversi() {
             </dl>
           </section>
 
-          <section className="kartu">
+          <section className="kartu" ref={hasil}>
             <h2>Hasil Pemetaan</h2>
             {isi.length === 0 ? <p className="kosong">Belum ada mata kuliah. Pilih dari daftar program studi di sebelah kanan.</p> : (
               <div className="tabel-wrap">
@@ -296,13 +308,18 @@ export function PemetaanKonversi() {
                   <thead><tr><th>No</th><th>Kode</th><th>Mata Kuliah</th><th>SKS</th><th>Keterangan</th><th><span className="sr">Hapus</span></th></tr></thead>
                   <tbody>
                     {isi.map((b, i) => {
-                      const m = mk(b.id_matkul);
+                      const m = katalog.get(Number(b.id_matkul));
+                      const masalahBaris = masalah[i];
+                      const atribut = (kolom) => masalahBaris?.kolom === kolom
+                        ? { 'aria-invalid': true, 'aria-describedby': `galat-mk-${i}` } : {};
                       return (
-                        <tr key={b.id_matkul}>
-                          <td>{i + 1}</td><td>{m?.kode_mk}</td><td>{m?.nama_mk}</td>
-                          <td style={{ width: 90 }}><input type="number" min="1" max={m?.sks} value={b.sks_diakui} aria-label={`SKS diakui ${m?.kode_mk}`} onChange={(e) => ubah((x) => x.map((y, j) => (j === i ? { ...y, sks_diakui: e.target.value } : y)))} /></td>
-                          <td style={{ minWidth: 170 }}><input maxLength={200} placeholder="Keterangan bawaan templat" value={b.keterangan} aria-label={`Keterangan ${m?.kode_mk}`} onChange={(e) => ubah((x) => x.map((y, j) => (j === i ? { ...y, keterangan: e.target.value } : y)))} /></td>
-                          <td><button type="button" className="btn garis kecil bahaya" onClick={() => ubah((x) => x.filter((_, j) => j !== i))}>Hapus</button></td>
+                        <tr key={`${b.id_matkul}-${i}`}>
+                          <td>{i + 1}</td><td>{m?.kode_mk}</td><td>{m?.nama_mk}
+                            {masalahBaris && <p className="pesan galat" id={`galat-mk-${i}`} role="alert">{masalahBaris.pesan}</p>}
+                          </td>
+                          <td style={{ minWidth: 104 }}><input {...atribut('sks')} type="number" required step="1" min="1" max={m?.sks} value={b.sks_diakui} aria-label={`SKS diakui ${m?.kode_mk}`} onChange={(e) => ubah((x) => x.map((y, j) => (j === i ? { ...y, sks_diakui: e.target.value } : y)))} /></td>
+                          <td style={{ minWidth: 170 }}><input {...atribut('keterangan')} maxLength={200} placeholder="Keterangan bawaan templat" value={b.keterangan} aria-label={`Keterangan ${m?.kode_mk}`} onChange={(e) => ubah((x) => x.map((y, j) => (j === i ? { ...y, keterangan: e.target.value } : y)))} /></td>
+                          <td><button type="button" className="btn garis kecil bahaya" {...atribut('hapus')} onClick={() => ubah((x) => x.filter((_, j) => j !== i))}>Hapus</button></td>
                         </tr>
                       );
                     })}
@@ -313,7 +330,7 @@ export function PemetaanKonversi() {
             )}
             <div className="baris-aksi">
               <span className="catatan-kecil" style={{ margin: 0 }}>Mahasiswa tidak dapat mengubah hasil pemetaan yang ditetapkan Admin.</span>
-              <button className="btn isi" disabled={sibuk || isi.length === 0} onClick={() => jalan(async () => { await simpan(); setTersimpan(true); }, { judul: 'Pemetaan tersimpan' })}>{tersimpan ? 'Tersimpan ✓' : 'Simpan Pemetaan'}</button>
+              <button className="btn isi" disabled={sibuk || isi.length === 0} onClick={() => jikaSah(() => jalan(async () => { await simpan(); setTersimpan(true); }, { judul: 'Pemetaan tersimpan' }))}>{tersimpan ? 'Tersimpan ✓' : 'Simpan Pemetaan'}</button>
             </div>
           </section>
         </div>
@@ -343,7 +360,7 @@ export function PemetaanKonversi() {
           <section className="kartu">
             <h2>Keputusan</h2>
             <div className="aksi-keputusan">
-              <button className="btn isi" disabled={sibuk || isi.length === 0} onClick={() => setDialog('setuju')}>Setujui Konversi</button>
+              <button className="btn isi" disabled={sibuk || isi.length === 0} onClick={() => jikaSah(() => setDialog('setuju'))}>Setujui Konversi</button>
               <button className="btn garis bahaya" disabled={sibuk} onClick={() => setDialog('tolak')}>Tolak Konversi</button>
             </div>
           </section>
@@ -355,7 +372,7 @@ export function PemetaanKonversi() {
           <p className="isi">Konversi <strong>{total} SKS</strong> untuk {k.mahasiswa.nama} akan disetujui dan surat keterangan konversi langsung diterbitkan. Tindakan ini tidak dapat dibatalkan.</p>
           <div className="dialog-aksi">
             <button className="btn garis" onClick={() => setDialog(null)}>Batal</button>
-            <button className="btn isi" disabled={sibuk} onClick={() => jalan(async () => { await simpan(); await api(`/admin/konversi/${id}/setujui`, { method: 'POST' }); navigate(`/admin/konversi/${id}`); }, { judul: 'Konversi disetujui', teks: 'Surat konversi sudah diterbitkan.' })}>{sibuk ? 'Menerbitkan…' : 'Setujui Konversi'}</button>
+            <button className="btn isi" disabled={sibuk} onClick={() => jikaSah(() => jalan(async () => { await simpan(); await api(`/admin/konversi/${id}/setujui`, { method: 'POST' }); navigate(`/admin/konversi/${id}`); }, { judul: 'Konversi disetujui', teks: 'Surat konversi sudah diterbitkan.' }))}>{sibuk ? 'Menerbitkan…' : 'Setujui Konversi'}</button>
           </div>
         </Dialog>
       )}
