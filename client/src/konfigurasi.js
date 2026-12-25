@@ -4,3 +4,6 @@
 // Cara mengganti: isi VITE_WA_GROUP_URL di client/.env (dan di Environment Variables Vercel, lalu deploy ulang),
 // atau ubah nilai bawaan di bawah ini dengan link asli, mis. https://chat.whatsapp.com/AbCdEfGhIjK123
 export const WA_GROUP_URL = import.meta.env.VITE_WA_GROUP_URL || 'https://chat.whatsapp.com/GANTI_DENGAN_KODE_UNDANGAN_GRUP';
+
+export const NAMA_SIGMA = 'Sistem Informasi Gerbang Magang Akademik';
+export const SEMESTER_PROFIL = [5, 6, 7];

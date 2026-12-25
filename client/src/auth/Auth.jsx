@@ -3,6 +3,7 @@ import Muat from '../components/Muat.jsx';
 // tabel users, sehingga Admin Prodi dan Dosen Pendamping cukup diarahkan ke dasbor masing-masing (lihat arahPeran).
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { NAMA_SIGMA, SEMESTER_PROFIL } from '../konfigurasi';
 import { icon, logo } from '../assets';
 import { api } from '../api';
 import { PESAN_ALAMAT, PESAN_NPM, POLA_NPM, REGEX_ALAMAT, rapikanAlamat } from '../format';
@@ -24,7 +25,7 @@ function Tata({ judul, sub, children, kaki }) {
       <aside className="auth-samping">
         <div className="auth-pesan">
           <Link to="/" className="auth-merek"><img src={logo} alt="" width="32" height="32" />SIGMA UG</Link>
-          <h2>Sistem Informasi Gerbang Mahasiswa Akademik</h2>
+          <h2>{NAMA_SIGMA}</h2>
           <p>Ruang digital untuk pengajuan magang Prodi Sistem Informasi.</p>
           <ul>
             {FITUR.map(([teks, ikon]) => <li key={teks}><span className="auth-ikon">{ikon}</span>{teks}</li>)}
@@ -242,7 +243,7 @@ export function Daftar() {
         <form onSubmit={kirim} className="auth-form" key="l2">
           <Kolom label="Fakultas" value="Ilmu Komputer dan Teknologi Informasi" readOnly />
           <Kolom label="Jurusan" value="Sistem Informasi" readOnly />
-          <label>Semester<select name="semester" required defaultValue={isi.semester ?? ''}><option value="" disabled>Pilih semester</option>{[5, 6, 7].map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+          <label>Semester<select name="semester" required defaultValue={isi.semester ?? ''}><option value="" disabled>Pilih semester</option>{SEMESTER_PROFIL.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
           <Kolom label="No. telepon" name="no_telepon" type="tel" required pattern="08[0-9]{8,11}" title="10–13 digit, diawali 08" defaultValue={isi.no_telepon} placeholder="Masukkan nomor telepon Anda" />
           <Kolom label="Alamat" name="alamat" required minLength={10} maxLength={200} title={PESAN_ALAMAT} defaultValue={isi.alamat} placeholder="Masukkan alamat rumah Anda" />
           {galat && <p className="pesan galat" role="alert">{galat}</p>}

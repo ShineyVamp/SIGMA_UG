@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { icon, logo } from '../assets';
 import Maskot from '../components/Maskot.jsx';
 import MaskotHero from './MaskotHero.jsx';
-import { useApi } from '../api';
-import { WA_GROUP_URL } from '../konfigurasi';
-import { labelBulan, rentang, rentangOpsional, sisaHari, tanggalPanjang } from '../format';
+import { usePeriode } from '../components/StatusPeriode.jsx';
+import { NAMA_SIGMA, SEMESTER_PROFIL, WA_GROUP_URL } from '../konfigurasi';
+import { labelBulan, syaratPeriode, rentang, rentangOpsional, sisaHari, tanggalPanjang } from '../format';
 import './landing.css';
 
 const navigasi = [
@@ -40,17 +40,40 @@ const langkah = [
   ['step-reg', 'Konversi SKS', 'Pantau hasil konversi dan unduh surat final.'],
 ];
 
-const syarat = (tahunAkademik) => [
-  'Mahasiswa aktif semester 5 atau lebih',
-  tahunAkademik ? `Aktif di semester ${tahunAkademik}` : 'Aktif pada semester berjalan',
-  'Tidak memiliki nilai E',
-  'IPK minimal 3.00',
-  'Tidak pernah cuti kuliah',
-  'Maksimal telah mengikuti magang 2 kali',
-];
+function ketentuan(periode) {
+  const profil = `Pendaftaran akun tersedia untuk semester ${new Intl.ListFormat('id').format(SEMESTER_PROFIL.map(String))}.`;
+  return { profil, syarat: syaratPeriode(periode) };
+}
 
-const tanya = [
-  ['Siapa yang boleh mengajukan surat rekomendasi?', 'Mahasiswa Sistem Informasi yang aktif di semester berjalan, minimal semester 5, IPK minimal 3.00, tidak memiliki nilai E, dan tidak pernah cuti. Admin Prodi memeriksa kelengkapannya.'],
+function ajakanPeriode(periode, gagal) {
+  const surat = periode?.jadwal?.find(j => j.jenis === 'pengajuan');
+  const konversi = periode?.jadwal?.find(j => j.jenis === 'konversi');
+  if (surat?.status === 'dibuka') {
+    return {
+      judul: 'Siap mengajukan surat rekomendasi?',
+      isi: 'Masuk ke SIGMA UG, lengkapi data diri, dan ajukan surat rekomendasi.',
+      tombol: 'Ajukan Surat Rekomendasi', tujuan: '/masuk',
+    };
+  }
+  if (konversi?.status === 'dibuka') {
+    return {
+      judul: 'Pengajuan konversi SKS dibuka',
+      isi: 'Sudah diterima magang? Siapkan surat penerimaan dan silabus untuk mengajukan konversi SKS.',
+      tombol: 'Ajukan Konversi SKS', tujuan: '/konversi-sks',
+    };
+  }
+  if (gagal) return { judul: 'Jadwal belum dapat dimuat', isi: 'Buka bagian periode untuk mencoba lagi.' };
+  if (surat?.status === 'akan_dibuka') {
+    return { judul: 'Pengajuan surat segera dibuka', isi: `Anda bisa mengajukan surat rekomendasi mulai ${tanggalPanjang(surat.buka)}.` };
+  }
+  if (surat?.status === 'ditutup') {
+    return { judul: 'Pengajuan surat sudah ditutup', isi: 'Periksa jadwal konversi SKS dan pengumpulan dokumen magang.' };
+  }
+  return { judul: 'Pantau periode magang', isi: 'Jadwal pengajuan akan tampil setelah Program Studi mengumumkannya.' };
+}
+
+const tanya = ({ profil, syarat }) => [
+  ['Siapa yang boleh mengajukan surat rekomendasi?', `Mahasiswa Sistem Informasi yang aktif, tidak memiliki nilai E, dan tidak pernah cuti. ${profil} ${syarat} Admin Prodi memeriksa kelengkapannya.`],
   ['Berapa kali saya boleh magang?', 'Maksimal dua kali, termasuk magang mandiri. Pengajuan ketiga akan ditolak saat validasi.'],
   ['Bagaimana mendapatkan surat rekomendasi?', 'Ajukan lewat SIGMA UG selama periode dibuka. Setelah Admin Prodi menyetujui, surat PDF terbit otomatis dan bisa Anda unduh dari akun.'],
   ['Apa itu konversi SKS?', 'Pengakuan kegiatan magang sebagai mata kuliah. Setelah diterima perusahaan, unggah surat penerimaan dan silabus, lalu Admin Prodi menentukan mata kuliah dan SKS yang diakui.'],
@@ -201,6 +224,7 @@ function KartuPeriode({ jadwal }) {
   const { judul, isi } = kartuPeriode[jenis];
   const dibuka = status === 'dibuka';
   const kartu = useSaatTerlihat(dibuka);
+  const sisa = dibuka && sisaHari(tutup);
   return (
     <article ref={kartu} className={dibuka ? 'kartu-periode periode-aktif' : 'kartu-periode'}>
       <div className="kartu-atas">
@@ -211,13 +235,13 @@ function KartuPeriode({ jadwal }) {
       <p>{isi}</p>
       <div className="kartu-kaki">
         <strong><img src={icon('calendar')} alt="" width="20" height="20" />{rentang(buka, tutup)}</strong>
-        {dibuka && <span>{sisaHari(tutup)} hari lagi</span>}
+        {dibuka && <span>{sisa <= 0 ? 'Ditutup hari ini' : `${sisa} hari lagi`}</span>}
       </div>
     </article>
   );
 }
 
-function Hero({ pengajuanDibuka }) {
+function Hero({ ajakan }) {
   return (
     <section className="hero" aria-labelledby="judul-hero">
       <div className="hero-isi">
@@ -227,10 +251,10 @@ function Hero({ pengajuanDibuka }) {
             SIGMA UG menginformasikan syarat mahasiswa, periode pengajuan surat permohonan magang, konfirmasi penerimaan, hingga konversi mata kuliah magang bagi seluruh mahasiswa Prodi Sistem Informasi.
           </p>
           <div className="hero-aksi">
-            {pengajuanDibuka ? (
+            {ajakan.tujuan ? (
               <>
-                <Link to="/masuk" className="btn-utama">
-                  Ajukan Surat Rekomendasi
+                <Link to={ajakan.tujuan} className="btn-utama">
+                  {ajakan.tombol}
                   <img src={icon('arrow-right')} alt="" width="22" height="22" />
                 </Link>
                 <a href="#periode" className="btn-garis">
@@ -293,30 +317,31 @@ function JadwalRinci({ periode }) {
   );
 }
 
-function Pengumuman({ periode, galat }) {
-  const memuat = !periode && !galat;
+function Pengumuman({ periode, info }) {
+  const { memuat, gagal, muat } = info;
   return (
     <section id="periode" className="pengumuman wrap" aria-busy={memuat}>
       <h2>Pengumuman Periode Magang</h2>
       {memuat && <div className="muat-periode" aria-label="Memuat periode magang" role="progressbar" />}
       {periode?.tersedia && (
         <>
+          <p className="periode-identitas">{[periode.nama_periode, periode.tahun_akademik, periode.semester, periode.gelombang && `Gelombang ${periode.gelombang}`].filter(Boolean).join(' · ')}</p>
           <div className="kartu-grid">
             {periode.jadwal.map((j) => <KartuPeriode key={j.jenis} jadwal={j} />)}
           </div>
+          {periode.jadwal.length === 1 && <p className="periode-identitas">Jadwal konversi SKS belum diumumkan.</p>}
           <JadwalRinci periode={periode} />
         </>
       )}
-      {(galat || (periode && !periode.tersedia)) && (
+      {!memuat && !periode?.tersedia && (
         <div className="belum-periode" role="status">
           <img src={icon('announcement')} alt="" width="36" height="36" />
           <div>
-            <strong>Belum ada pengumuman periode magang</strong>
-            <p>
-              {galat
-                ? 'Informasi periode belum dapat dimuat saat ini. Silakan muat ulang halaman beberapa saat lagi.'
-                : 'Program Studi belum mengumumkan jadwal pengajuan surat rekomendasi dan konversi SKS. Pengumuman akan tampil di sini begitu periode dibuka, jadi silakan cek kembali secara berkala.'}
-            </p>
+            <strong>{gagal ? 'Jadwal belum dapat dimuat' : 'Belum ada pengumuman periode magang'}</strong>
+            <p>{gagal
+              ? 'Periksa koneksi Anda, lalu coba muat kembali jadwal magang.'
+              : 'Program Studi belum mengumumkan jadwal pengajuan surat rekomendasi dan konversi SKS. Silakan cek kembali secara berkala.'}</p>
+            {gagal && <button type="button" className="btn-garis" onClick={muat}>Coba lagi</button>}
           </div>
         </div>
       )}
@@ -391,7 +416,7 @@ function Tahapan() {
   );
 }
 
-function Syarat({ periode }) {
+function Syarat({ periode, aturan }) {
   const kategori = periode?.kategori_diizinkan;
   const mitra = kategori?.length ? kategori : MITRA_UMUM;
   return (
@@ -401,7 +426,12 @@ function Syarat({ periode }) {
           <h2>SYARAT MAHASISWA</h2>
           <h3>Yang diperlukan untuk mengikuti magang</h3>
           <ul className="daftar-syarat">
-            {syarat(periode?.tahun_akademik).map((s) => <li key={s}>{s}</li>)}
+            <li>Mahasiswa Sistem Informasi yang aktif pada semester berjalan</li>
+            <li>{aturan.profil}</li>
+            <li>{aturan.syarat}</li>
+            <li>Tidak memiliki nilai E</li>
+            <li>Tidak pernah cuti kuliah</li>
+            <li>Maksimal dua kali magang, termasuk magang mandiri</li>
           </ul>
         </div>
         <div>
@@ -416,12 +446,12 @@ function Syarat({ periode }) {
   );
 }
 
-function TanyaJawab() {
+function TanyaJawab({ aturan }) {
   return (
     <section id="tanya" className="tanya wrap">
       <h2>Pertanyaan yang sering diajukan</h2>
       <div className="tanya-daftar">
-        {tanya.map(([pertanyaan, jawaban]) => (
+        {tanya(aturan).map(([pertanyaan, jawaban]) => (
           <details key={pertanyaan}>
             <summary>{pertanyaan}</summary>
             <p>{jawaban}</p>
@@ -432,16 +462,18 @@ function TanyaJawab() {
   );
 }
 
-function Ajakan() {
+function Ajakan({ ajakan }) {
   return (
     <section className="ajakan">
       <div className="wrap ajakan-isi">
         <Maskot pose="laptop" className="maskot-cta" />
         <div>
-          <h2>Siap mengajukan surat rekomendasi?</h2>
-          <p>Masuk ke SIGMA UG, lengkapi data diri, dan ajukan dalam beberapa menit.</p>
+          <h2>{ajakan.judul}</h2>
+          <p>{ajakan.isi}</p>
         </div>
-        <Link to="/masuk" className="btn-kuning-besar">Masuk Mahasiswa</Link>
+        {ajakan.tujuan
+          ? <Link to={ajakan.tujuan} className="btn-kuning-besar">{ajakan.tombol}</Link>
+          : <a href="#periode" className="btn-kuning-besar">Lihat Periode Magang</a>}
       </div>
     </section>
   );
@@ -453,7 +485,7 @@ function Footer() {
       <div className="wrap footer-isi">
         <Merek />
         <div className="footer-desk">
-          <p>Sistem Informasi Gerbang Magang Akademik</p>
+          <p>{NAMA_SIGMA}</p>
           <p>Program Studi Sistem Informasi</p>
         </div>
         <div className="footer-kol">
@@ -480,19 +512,21 @@ function Footer() {
 }
 
 export default function Landing() {
-  const { data: periode, error } = useApi('/publik/periode');
-  const pengajuanDibuka = periode?.jadwal?.some((j) => j.jenis === 'pengajuan' && j.status === 'dibuka');
+  const info = usePeriode();
+  const periode = info.pesan ? null : info.data;
+  const aturan = ketentuan(periode);
+  const ajakan = ajakanPeriode(periode, info.gagal);
 
   return (
     <div className="lp">
       <Header />
       <main>
-        <Hero pengajuanDibuka={pengajuanDibuka} />
-        <Pengumuman periode={periode} galat={error} />
+        <Hero ajakan={ajakan} />
+        <Pengumuman periode={periode} info={info} />
         <Tahapan />
-        <Syarat periode={periode} />
-        <TanyaJawab />
-        <Ajakan />
+        <Syarat periode={periode} aturan={aturan} />
+        <TanyaJawab aturan={aturan} />
+        <Ajakan ajakan={ajakan} />
       </main>
       <Footer />
     </div>

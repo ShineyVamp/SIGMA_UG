@@ -13,7 +13,7 @@ import Steps from '../components/Steps.jsx';
 import Tabs from '../components/Tabs.jsx';
 import Timeline from '../components/Timeline.jsx';
 import Upload from '../components/Upload.jsx';
-import { durasi, rentang, sisaHari, tanggalAngka, tanggalPanjang } from '../format';
+import { durasi, rentang, sisaHari, syaratPeriode, tanggalAngka, tanggalPanjang } from '../format';
 import './mahasiswa.css';
 
 // Surat sudah dibuat Admin Prodi; mahasiswa cukup mengunduh berkas PDF-nya.
@@ -89,6 +89,7 @@ export function AjukanRekomendasi() {
   const [berhasil, setBerhasil] = useState(false);
   const bukaPengajuan = !infoPeriode.pesan && periode?.jadwal?.find((x) => x.jenis === 'pengajuan')?.status === 'dibuka';
   const minIpk = Number(periode?.min_ipk ?? 3);
+  const batasIpk = !infoPeriode.pesan && periode?.tersedia && periode.min_ipk != null ? minIpk.toFixed(2).replace('.', ',') : '';
 
   useEffect(() => {
     if (!params.get('draft') && me?.ipk != null) {
@@ -157,13 +158,14 @@ export function AjukanRekomendasi() {
       {!infoPeriode.pesan && !bukaPengajuan && <p className="banner-peringatan" role="status"><strong>Pengajuan sedang tidak dibuka</strong>Anda dapat mengajukan lagi saat periode pengajuan dibuka.</p>}
       {batasPeriode?.ditolak && <p className="banner-galat" role="status"><strong>Batas periode pengajuan tercapai</strong>{batasPeriode.pesan}</p>}
       {cutiTerblokir && <p className="banner-galat" role="status"><strong>Tidak memenuhi syarat pengajuan</strong>Mahasiswa yang sedang atau pernah cuti akademik tidak dapat mengajukan magang.</p>}
-      {!infoPeriode.pesan && ipkTerblokir && <p className="banner-galat" role="status"><strong>IPK tidak memenuhi syarat</strong>IPK minimal untuk mengajukan magang pada periode ini adalah {minIpk.toFixed(2)}.</p>}
+      {batasIpk && ipkTerblokir && <p className="banner-galat" role="status"><strong>IPK tidak memenuhi syarat</strong>IPK minimal untuk mengajukan magang pada periode ini adalah {batasIpk}.</p>}
       <Steps langkah={['Formulir Pengajuan', 'Unggah Dokumen']} aktif={tahap} />
 
       <div className="dua-kolom">
         {tahap === 0 ? (
           <form className="kartu" onSubmit={(e) => { e.preventDefault(); if (!blokirPengajuan && !sibuk) aksi(async () => { await simpan(); setTahap(1); }); }}>
             <h3 className="seksi">Konfirmasi Kelayakan Awal</h3>
+            {!infoPeriode.pesan && <p className="sub">{syaratPeriode(periode)}</p>}
             <div className="grid-form">
               <label>Apakah Anda sedang atau pernah cuti akademik? *
                 <select required value={konfirmasiCuti} onChange={(e) => setKonfirmasiCuti(e.target.value)}>
@@ -172,11 +174,11 @@ export function AjukanRekomendasi() {
                   <option value="ya">Ya, saya sedang / pernah cuti akademik</option>
                 </select>
               </label>
-              <label>Apakah IPK Anda memenuhi syarat minimal{!infoPeriode.pesan && ` (${minIpk.toFixed(2)})`}? *
-                <select required disabled={Boolean(infoPeriode.pesan)} value={konfirmasiIpk} onChange={(e) => setKonfirmasiIpk(e.target.value)}>
-                  <option value="">Pilih jawaban</option>
-                  <option value="ya">Ya, IPK saya memenuhi syarat (≥ {minIpk.toFixed(2)})</option>
-                  <option value="tidak">Tidak, IPK saya di bawah {minIpk.toFixed(2)} / bermasalah</option>
+              <label>Apakah IPK Anda memenuhi syarat minimal{batasIpk && ` (${batasIpk})`}? *
+                <select required disabled={!batasIpk} value={konfirmasiIpk} onChange={(e) => setKonfirmasiIpk(e.target.value)}>
+                  <option value="">{batasIpk ? 'Pilih jawaban' : 'Menunggu syarat periode'}</option>
+                  {batasIpk && <option value="ya">Ya, IPK saya memenuhi syarat (≥ {batasIpk})</option>}
+                  {batasIpk && <option value="tidak">Tidak, IPK saya di bawah {batasIpk} / bermasalah</option>}
                 </select>
               </label>
             </div>

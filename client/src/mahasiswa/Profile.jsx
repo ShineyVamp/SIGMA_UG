@@ -1,5 +1,6 @@
 // PERAN: MAHASISWA (FR-16, UI-03/UI-05). Admin Prodi memverifikasi data ini dari halaman admin;
 // kolom status_verifikasi dan catatan_verifikasi diisi mereka.
+import { SEMESTER_PROFIL } from '../konfigurasi';
 import { PESAN_ALAMAT, PESAN_NPM, POLA_NPM, REGEX_ALAMAT, rapikanAlamat } from '../format';
 import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
@@ -79,7 +80,7 @@ function DataDiri({ me, onSimpan, onSelesai }) {
           </label>
         )}
         <label>Semester
-          <select required value={form.semester} onChange={ubah('semester')}><option value="" disabled>Pilih semester</option>{[5, 6, 7].map((s) => <option key={s} value={s}>{s}</option>)}</select>
+          <select required value={form.semester} onChange={ubah('semester')}><option value="" disabled>Pilih semester</option>{SEMESTER_PROFIL.map((s) => <option key={s} value={s}>{s}</option>)}</select>
         </label>
         <label>Nomor telepon
           <input type="tel" required pattern="08[0-9]{8,11}" title="10–13 digit, diawali 08" value={form.no_telepon} onChange={ubah('no_telepon')} />

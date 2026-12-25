@@ -8,6 +8,7 @@ export const tanggalAngka = (iso) => tgl(iso).toLocaleDateString('id-ID', { ...o
 
 // "1 Juli – 31 Agustus 2026"
 export function rentang(buka, tutup) {
+  if (buka.slice(0, 4) !== tutup.slice(0, 4)) return `${tanggalPanjang(buka)} – ${tanggalPanjang(tutup)}`;
   const dari = tgl(buka).toLocaleDateString('id-ID', { ...opsi, day: 'numeric', month: 'long' });
   return `${dari} – ${tanggalPanjang(tutup)}`;
 }
@@ -50,3 +51,9 @@ export const PESAN_NPM = 'NPM 8 digit: 3 angka awal kode Sistem Informasi (101, 
 export const REGEX_ALAMAT = /^(?=.*[A-Za-z]{3})[A-Za-z0-9 .,/#()'’:&-]{10,200}$/;
 export const rapikanAlamat = (a) => String(a ?? '').trim().replace(/\s+/g, ' ');
 export const PESAN_ALAMAT = 'Alamat tidak valid: 10–200 karakter, memuat huruf, dan hanya berisi huruf, angka, spasi, serta . , / - # ( ) : &.';
+
+export function syaratPeriode(periode) {
+  return periode?.tersedia && periode.min_semester != null && periode.min_ipk != null
+    ? `Syarat pengajuan periode ini adalah minimal semester ${periode.min_semester} dan IPK minimal ${Number(periode.min_ipk).toFixed(2).replace('.', ',')}.`
+    : 'Tunggu pengumuman periode untuk mengetahui batas semester dan IPK pengajuan.';
+}

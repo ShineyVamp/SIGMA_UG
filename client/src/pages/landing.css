@@ -382,8 +382,8 @@
   color: var(--redup);
 }
 .lp .status-periode::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.lp .status-periode.dibuka { color: var(--green-fg); }
-.lp .status-periode.akan_dibuka { color: var(--yellow-fg); }
+.lp .status-periode.dibuka { color: var(--green-fg); background: var(--green-bg); }
+.lp .status-periode.akan_dibuka { color: var(--yellow-fg); background: var(--yellow-bg); }
 .lp .kartu-periode h3, .lp .belum-periode strong { font-size: 20px; line-height: 1.4; font-weight: 600; }
 .lp .kartu-periode h3 { margin-top: 8px; max-width: 36ch; text-wrap: balance; }
 .lp .kartu-periode:only-child h3 { max-width: none; }
@@ -407,7 +407,11 @@
 .lp .jadwal-rinci div + div { border-left: 1px solid var(--garis); }
 .lp .jadwal-rinci dt { font-size: 14px; color: var(--redup); }
 .lp .jadwal-rinci dd { margin: 6px 0 0; color: var(--ungu); font-weight: 500; }
+.lp .periode-identitas { text-align: center; text-wrap: balance; color: var(--redup); margin-top: 14px; overflow-wrap: anywhere; }
+.lp .periode-identitas + .kartu-grid { margin-top: 26px; }
+.lp .kartu-periode:only-child { grid-column: 1 / -1; max-width: 660px; justify-self: center; }
 .lp .belum-periode { display: flex; gap: 24px; }
+.lp .belum-periode .btn-garis { margin-top: 16px; }
 .lp .belum-periode p { margin: 8px 0 0; max-width: 80ch; }
 .lp .muat-periode {
   display: grid;
@@ -500,6 +504,7 @@
 .lp .syarat h3 { margin: 12px 0 32px; font-size: clamp(1.75rem, 2.5vw, 2.25rem); }
 .lp .syarat ul { display: grid; gap: 16px; }
 .lp .syarat li { display: flex; align-items: flex-start; gap: 12px; overflow-wrap: anywhere; line-height: 1.6; }
+.lp .daftar-syarat li { align-items: flex-start; }
 .lp .daftar-syarat li::before { width: 14px; height: 8px; margin: 8px 4px 0; }
 .lp .daftar-mitra img { margin-top: 2px; filter: brightness(0) saturate(100%) invert(22%) sepia(18%) saturate(3342%) hue-rotate(229deg); }
 
@@ -578,6 +583,7 @@
   font-size: 14px;
 }
 .lp .footer-isi .merek { color: white; }
+.lp .footer-desk p:first-child { text-wrap: balance; }
 .lp .footer-desk { display: grid; gap: 4px; max-width: 260px; }
 .lp .footer-kol { display: grid; gap: 10px; }
 .lp .footer-judul { color: #d9c6ed; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
