@@ -1,0 +1,38 @@
+.templat-daftar > [role="status"], .templat-daftar > [role="alert"] { margin-bottom: 16px; }
+.templat-daftar .admin-aksi { justify-content: flex-end; gap: 6px; }
+.templat-daftar .tabel-wrap td:last-child { max-width: 480px; }
+.templat-daftar .tabel-wrap td:first-child { min-width: 160px; }
+.templat-daftar td[data-kolom="Dipakai"] { white-space: nowrap; }
+.templat-daftar td small { display: block; margin-top: 3px; font-weight: 400; color: var(--violet-39); font-size: 13px; }
+.templat-editor h2 { scroll-margin-top: 32px; }
+.templat-editor > * + * { margin-top: 16px; }
+.templat-editor .grid-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.templat-editor .grid-form > label { min-width: 0; }
+.templat-editor textarea, .templat-petunjuk pre { font: 14px/1.55 ui-monospace, monospace; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.templat-editor textarea { resize: vertical; }
+.templat-petunjuk summary { font-weight: 600; color: var(--violet-33); cursor: pointer; padding-block: 8px; }
+.templat-petunjuk pre { max-height: 34dvh; overflow: auto; background: #f9f8fb; padding: 12px; }
+.templat-tinjau { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; }
+.contoh-surat {
+  max-height: 42dvh; padding: clamp(14px, 3vw, 36px); overflow: auto;
+  border: 1px solid var(--violet-89); font: 15px/1.35 Georgia, serif;
+}
+.contoh-surat p { white-space: pre-wrap; }
+.contoh-surat hr { border: 0; border-top: 2px dashed var(--violet-89); margin: 22px 0; }
+.contoh-kop { font-size: 13px; border-bottom: 2px solid; margin-bottom: 14px; padding-bottom: 10px; }
+.contoh-judul, .contoh-kop p:first-child { font-weight: bold; text-align: center; font-size: 16px; }
+.contoh-baris, .contoh-kolom { display: grid; grid-template-columns: 32% 1fr; gap: 8px; }
+.contoh-kolom { grid-template-columns: 1fr 1fr; }
+.contoh-blok, .contoh-ttd { margin-left: 38%; }
+.contoh-ttd { text-align: right; }
+.contoh-ttd em { display: block; margin-block: 16px; }
+.contoh-mk { border-block: 1px solid; padding: 8px; }
+@container tabel (max-width: 42rem) {
+  .templat-daftar .admin-aksi { justify-content: flex-start; }
+  .templat-daftar .tabel-wrap td:last-child { max-width: none; }
+}
+@media (max-width: 660px) {
+  .templat-editor .grid-form { grid-template-columns: minmax(0, 1fr); }
+  .templat-daftar .tab-garis[role="group"] button { font-size: 13px; min-width: 0; flex-basis: auto; }
+  .templat-editor .admin-aksi > button { flex: 1 1 auto; }
+}
