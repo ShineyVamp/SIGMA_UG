@@ -14,6 +14,7 @@ import Timeline from '../components/Timeline.jsx';
 import Upload from '../components/Upload.jsx';
 import { rentang, sisaHari, tanggalAngka, tanggalPanjang } from '../format';
 import './mahasiswa.css';
+import './konversi-sks.css';
 
 // Surat sudah dibuat Admin Prodi; mahasiswa cukup mengunduh berkas PDF-nya.
 const unduhSurat = (path, nama) => unduhBerkas(path, nama).catch((e) => beritahu({ jenis: 'galat', judul: 'Surat tidak dapat diunduh', teks: e.message }));
@@ -283,26 +284,48 @@ export function LaporMandiri() {
 
 // ---------- Wizard pengajuan (3 langkah) ----------
 export function AjukanKonversi() {
-  const { me } = useOutletContext();
   const { id } = useParams();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
+  const detail = useApi(id && /^[1-9]\d*$/.test(id) ? `/mahasiswa/konversi/${id}` : null);
+  const k = detail.data;
+  if (id && detail.memuat) return <Muat />;
+  if (id && (!k || detail.error || String(k.id) !== id)) {
+    return (
+      <div className="halaman sks">
+        <h1>Pengajuan belum bisa dibuka</h1>
+        <p role="alert">{detail.error?.message || 'Pengajuan tidak ditemukan.'}</p>
+        <div className="sks-aksi">
+          {detail.error && <button className="btn isi" onClick={detail.muat}>Coba lagi</button>}
+          <Link className="btn garis" to="/konversi-sks">Kembali ke pilihan jalur</Link>
+        </div>
+      </div>
+    );
+  }
+  if (k && !['draft', 'ditolak'].includes(k.status)) {
+    return (
+      <div className="halaman sks">
+        <h1>Pengajuan sudah dikirim</h1>
+        <p>{k.nama_perusahaan} · {k.nomor}</p>
+        <Link className="kembali" to={`/konversi-sks/riwayat/${id}`}>Lihat status pengajuan</Link>
+      </div>
+    );
+  }
+  return <FormKonversi key={id ?? `baru-${params.get('pengajuan')}`} awal={k} />;
+}
+
+function FormKonversi({ awal }) {
+  const { me } = useOutletContext();
+  const [params] = useSearchParams();
   const { data: daftar } = useApi('/mahasiswa/konversi');
   const formRef = useRef(null);
   const [tahap, setTahap] = useState(0);
-  const [k, setK] = useState(null);
-  const [form, setForm] = useState({ posisi: '', tgl_mulai: '', tgl_selesai: '' });
+  const [k, setK] = useState(awal);
+  const [form, setForm] = useState({
+    posisi: awal?.posisi ?? '', tgl_mulai: awal?.tgl_mulai ?? '', tgl_selesai: awal?.tgl_selesai ?? '',
+  });
   const [yakin, setYakin] = useState(false);
   const { galat, setGalat, sibuk, jalan: aksi } = useProses();
   const [berhasil, setBerhasil] = useState(false);
-
-  useEffect(() => {
-    if (!id) return;
-    api(`/mahasiswa/konversi/${id}`).then((x) => {
-      setK(x);
-      setForm({ posisi: x.posisi, tgl_mulai: x.tgl_mulai, tgl_selesai: x.tgl_selesai });
-    }, (e) => setGalat(e.message));
-  }, [id, setGalat]);
 
   const idPengajuan = k?.id_pengajuan ?? Number(params.get('pengajuan'));
   const perusahaan = k?.nama_perusahaan ?? daftar?.siap_diajukan.find((p) => p.id === idPengajuan)?.nama_perusahaan ?? '';
@@ -327,15 +350,24 @@ export function AjukanKonversi() {
     'Periksa kembali data dan dokumen sebelum dikirim ke Admin Prodi.',
   ][tahap];
 
-  if (!id && !idPengajuan) return <p className="sub">Pilih surat rekomendasi dari <Link to="/konversi-sks">halaman konversi</Link>.</p>;
+  if (!idPengajuan) return <p className="sub">Pilih surat rekomendasi dari <Link to="/konversi-sks">halaman konversi</Link>.</p>;
 
   return (
-    <div className="halaman" style={{ maxWidth: 980 }}>
+    <div className="halaman sks">
       <Steps langkah={['Surat Penerimaan', 'Silabus', 'Konfirmasi']} aktif={tahap} />
       <header className="masuk">
         <h1 className="judul">{judulTahap}</h1>
         <p className="sub">{subTahap}</p>
       </header>
+
+      {awal?.status === 'ditolak' && (
+        <section className="sks-revisi">
+          <h2>Alasan penolakan</h2>
+          <p>{awal.alasan_penolakan || 'Hubungi Admin Prodi untuk keterangan lebih lanjut.'}</p>
+          {tahap === 0 && k.surat_penerimaan && <button className="btn garis kecil" disabled={sibuk} onClick={() => formRef.current.requestSubmit()}>Periksa silabus</button>}
+          {tahap > 0 && <button className="btn garis kecil" disabled={sibuk} onClick={() => { setYakin(false); setTahap(0); }}>Periksa surat penerimaan</button>}
+        </section>
+      )}
 
       <div className="dua-kolom">
         <div className="kolom-samping">
@@ -351,7 +383,7 @@ export function AjukanKonversi() {
               <div className="syarat-dok">
                 <div>
                   <div className="judul-dok">Unggah Surat Penerimaan (PDF)<span className="pil wajib">Wajib</span></div>
-                  <Upload label="Surat penerimaan" nonaktif={sibuk || Boolean(id && !k)} berkas={k?.surat_penerimaan} tautan={k && `/mahasiswa/konversi/${k.id}/surat-penerimaan`} onPilih={unggah('surat-penerimaan', true)} />
+                  <Upload label="Surat penerimaan" nonaktif={sibuk} berkas={k?.surat_penerimaan} tautan={k && `/mahasiswa/konversi/${k.id}/surat-penerimaan`} onPilih={unggah('surat-penerimaan', true)} />
                 </div>
               </div>
               {galat && <p className="pesan galat" role="alert" style={{ marginTop: 16 }}>{galat}</p>}
