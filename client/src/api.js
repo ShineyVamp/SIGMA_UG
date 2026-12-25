@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { simpanTujuan } from './auth/tujuan';
 import { supabase } from './supabase';
 import { beritahu } from './components/Pemberitahuan.jsx';
 
@@ -33,8 +34,12 @@ export async function api(path, { method = 'GET', body, berkas, signal } = {}) {
   }
   const res = await fetch(`/api${path}`, { method, headers, body: payload, signal });
   const data = await res.json().catch(() => null);
-  if (res.status === 409 && data?.kode === 'SESI_LAIN') await akunDipakaiLain();
-  if (res.status === 401 && headers.Authorization) await sesiBerakhir();
+  const sesiLain = res.status === 409 && data?.kode === 'SESI_LAIN';
+  if (sesiLain || (res.status === 401 && headers.Authorization)) {
+    const { pathname, search, hash } = window.location;
+    if (pathname !== '/arah' && pathname !== '/masuk') simpanTujuan(pathname + search + hash);
+    await (sesiLain ? akunDipakaiLain() : sesiBerakhir());
+  }
   if (!res.ok) throw new Error(data?.error ?? (res.status >= 500 ? 'Server tidak merespons. Pastikan server API berjalan, lalu muat ulang halaman.' : 'Terjadi kesalahan.'));
   return data;
 }

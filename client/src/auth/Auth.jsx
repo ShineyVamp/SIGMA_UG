@@ -2,11 +2,12 @@ import Muat from '../components/Muat.jsx';
 import InputSandi from '../components/InputSandi.jsx';
 // HALAMAN MASUK, DAFTAR, LUPA KATA SANDI (publik). Dipakai semua peran: setelah masuk, peran dibaca server dari
 // tabel users, sehingga Admin Prodi dan Dosen Pendamping cukup diarahkan ke dasbor masing-masing (lihat arahPeran).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { EMAIL_PRODI, NAMA_SIGMA, SEMESTER_PROFIL } from '../konfigurasi';
 import { icon, logo } from '../assets';
 import { api } from '../api';
+import { bacaTujuan, simpanTujuan } from './tujuan';
 import { PESAN_ALAMAT, PESAN_NPM, POLA_NPM, REGEX_ALAMAT, rapikanAlamat } from '../format';
 import { supabase, supabaseSiap } from '../supabase';
 import { ATURAN_SANDI, arahDari, ambilGalatOAuth, keluar, pesanAuth, tolakSandiLemah, usePeran, useSesi } from './sesi';
@@ -123,45 +124,59 @@ export function Masuk() {
   const navigate = useNavigate();
   const { state, search, hash } = useLocation();
   const [params, setParams] = useSearchParams();
-  const { galat, sibuk, kirim } = useKirim(async (f) => {
-    const { error } = await supabase.auth.signInWithPassword({ email: f.get('email').trim(), password: f.get('password') });
-    if (error) throw error;
-    navigate(state?.dari ?? arahPeran, { replace: true });
-  });
-  const [galatGoogle, setGalatGoogle] = useState(null);
-  const [sibukGoogle, setSibukGoogle] = useState(false);
+  const [dari] = useState(() => state?.dari ?? (params.has('sesi') ? bacaTujuan() : null));
+  const [galat, setGalat] = useState(() => ambilGalatOAuth(search, hash) ?? state?.galatAuth);
+  const [metode, setMetode] = useState('');
+  const berjalan = useRef(false);
+  const sibuk = Boolean(metode);
 
-  if (!memuat && sesi) return <Navigate to={arahPeran} replace />;
+  useEffect(() => { simpanTujuan(null); }, []);
 
-  async function google() {
-    setGalatGoogle(null);
-    setSibukGoogle(true);
+  async function masuk(cara, form) {
+    if (berjalan.current) return;
+    berjalan.current = true;
+    setGalat(null);
+    setMetode(cara);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}${arahPeran}` } });
-      if (error) setGalatGoogle(pesanAuth(error));
+      if (cara === 'google') {
+        simpanTujuan(dari);
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: 'google', options: { redirectTo: `${window.location.origin}${arahPeran}` },
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: form.get('email').trim(), password: form.get('password'),
+        });
+        if (error) throw error;
+        navigate(arahPeran, { replace: true, state: { dari } });
+      }
     } catch (err) {
-      setGalatGoogle(pesanAuth(err));
+      simpanTujuan(null);
+      setGalat(pesanAuth(err));
     } finally {
-      setSibukGoogle(false);
+      berjalan.current = false;
+      setMetode('');
     }
   }
 
-  const galatTampil = galat ?? galatGoogle ?? ambilGalatOAuth(search, hash) ?? state?.galatAuth;
+  if (memuat) return <Muat penuh />;
+  if (sesi) return <Navigate to={arahPeran} state={{ dari }} replace />;
 
   return (
     <Tata judul="Selamat datang kembali" kaki={<>Belum punya akun? <Link to="/daftar">Daftar</Link></>}>
-      {['lain', 'berakhir'].includes(params.get('sesi')) && <PeringatanSesi jenis={params.get('sesi')} onTutup={() => setParams({}, { replace: true })} />}
+      {['lain', 'berakhir'].includes(params.get('sesi')) && <PeringatanSesi jenis={params.get('sesi')} onTutup={() => setParams({}, { replace: true, state: { dari } })} />}
       {params.get('sesi') === 'habis' && <p className="banner-info" role="status">Sesi berakhir karena tidak ada aktivitas selama 30 menit. Silakan masuk kembali.</p>}
-      <form onSubmit={kirim} className="auth-form">
+      <form onSubmit={(e) => { e.preventDefault(); masuk('email', new FormData(e.currentTarget)); }} className="auth-form">
         <Kolom label="Email" name="email" type="email" autoComplete="email" required />
         <InputSandi label="Kata sandi" tambahan={<Link to="/lupa-password" className="auth-lupa">Lupa kata sandi?</Link>} name="password" autoComplete="current-password" required />
-        {galatTampil && <p className="pesan galat" role="alert">{galatTampil}</p>}
-        <button className="btn isi auth-tombol" type="submit" disabled={sibuk || sibukGoogle || !supabaseSiap}>{sibuk ? 'Memproses…' : 'Masuk'}</button>
+        {galat && <p className="pesan galat" role="alert">{galat}</p>}
+        <button className="btn isi auth-tombol" type="submit" disabled={sibuk}>{metode === 'email' ? 'Memeriksa akun…' : 'Masuk'}</button>
       </form>
       <div className="auth-pemisah"><span>atau</span></div>
-      <button type="button" className="btn garis auth-tombol" onClick={google} disabled={sibuk || sibukGoogle || !supabaseSiap}>
+      <button type="button" className="btn garis auth-tombol" onClick={() => masuk('google')} disabled={sibuk}>
         <span className="g-huruf" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg></span>
-        Masuk dengan Google
+        {metode === 'google' ? 'Menghubungkan ke Google…' : 'Masuk dengan Google'}
       </button>
     </Tata>
   );
@@ -294,11 +309,13 @@ export function AturUlangPassword() {
   );
 }
 
-export function ArahPeran() {
+export function ArahPeran({ tujuanPeran }) {
   const { memuat, sesi } = useSesi();
   const navigate = useNavigate();
-  const { search, hash } = useLocation();
+  const { search, hash, state } = useLocation();
+  const [dari] = useState(() => state ? state.dari : bacaTujuan());
   const p = usePeran(sesi);
+  useEffect(() => { simpanTujuan(null); }, []);
   const galatUrl = ambilGalatOAuth(search, hash);
 
   useEffect(() => {
@@ -306,12 +323,12 @@ export function ArahPeran() {
     let aktif = true;
     (async () => {
       await keluar();
-      if (aktif) navigate('/masuk', { replace: true, state: { galatAuth: galatUrl ?? p.galat?.message } });
+      if (aktif) navigate('/masuk', { replace: true, state: { dari, galatAuth: galatUrl ?? p.galat?.message } });
     })();
     return () => { aktif = false; };
-  }, [p.galat, galatUrl, navigate]);
+  }, [p.galat, galatUrl, navigate, dari]);
 
   if (galatUrl || p.galat || memuat || (sesi && p.memuat)) return <Muat penuh />;
-  if (!sesi) return <Navigate to="/masuk" replace />;
-  return <Navigate to={arahDari(p.peran)} replace />;
+  if (!sesi) return <Navigate to="/masuk" state={{ dari }} replace />;
+  return <Navigate to={tujuanPeran(dari, p.peran) ?? arahDari(p.peran)} replace />;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { tujuanInternal } from './tujuan';
 import { api } from '../api';
 import { supabase } from '../supabase';
 import { beritahu } from '../components/Pemberitahuan.jsx';
@@ -9,9 +10,19 @@ export function useSesi() {
   const [state, setState] = useState({ memuat: true, sesi: null });
   useEffect(() => {
     if (!supabase) return setState({ memuat: false, sesi: null });
-    supabase.auth.getSession().then(({ data }) => setState({ memuat: false, sesi: data.session }));
-    const { data } = supabase.auth.onAuthStateChange((_event, sesi) => setState({ memuat: false, sesi }));
-    return () => data.subscription.unsubscribe();
+    let tunggu = true;
+    supabase.auth.getSession().then(
+      ({ data }) => { if (tunggu) setState({ memuat: false, sesi: data.session }); },
+      () => { if (tunggu) setState({ memuat: false, sesi: null }); },
+    );
+    const { data } = supabase.auth.onAuthStateChange((_event, sesi) => {
+      tunggu = false;
+      setState({ memuat: false, sesi });
+    });
+    return () => {
+      tunggu = false;
+      data.subscription.unsubscribe();
+    };
   }, []);
   return state;
 }
@@ -113,10 +124,10 @@ export function usePeran(sesi) {
 // Pengaman rute per peran: status 'memuat' | 'galat' | 'tolak' (alihkan ke `ke`) | 'ok'.
 export function useAkses(peran) {
   const { memuat, sesi } = useSesi();
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const p = usePeran(sesi);
   if (memuat || (sesi && p.memuat)) return { status: 'memuat' };
-  if (!sesi) return { status: 'tolak', ke: '/masuk', state: { dari: pathname } };
+  if (!sesi) return { status: 'tolak', ke: '/masuk', state: { dari: tujuanInternal(pathname + search + hash) } };
   if (p.galat) return { status: 'galat', galat: p.galat };
   if (p.peran !== peran) return { status: 'tolak', ke: arahDari(p.peran) };
   return { status: 'ok' };

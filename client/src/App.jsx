@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { createRoutesFromElements, matchRoutes, Navigate, Route, useLocation, useRoutes } from 'react-router-dom';
+import { tujuanInternal } from './auth/tujuan';
 import Pemberitahuan from './components/Pemberitahuan.jsx';
 import Landing from './pages/Landing.jsx';
 import { ArahPeran, AturUlangPassword, Daftar, LupaPassword, Masuk } from './auth/Auth.jsx';
@@ -36,8 +37,8 @@ const rute = createRoutesFromElements(
     <Route path="/daftar" handle="Daftar akun" element={<Daftar />} />
     <Route path="/lupa-password" handle="Lupa kata sandi" element={<LupaPassword />} />
     <Route path="/atur-ulang-password" handle="Atur ulang kata sandi" element={<AturUlangPassword />} />
-    <Route path="/arah" handle="Mengalihkan akun" element={<ArahPeran />} />
-    <Route handle="Mahasiswa" element={<MahasiswaShell />}>
+    <Route path="/arah" handle="Mengalihkan akun" element={<ArahPeran tujuanPeran={tujuanPeran} />} />
+    <Route id="mahasiswa" handle="Mahasiswa" element={<MahasiswaShell />}>
       <Route path="/dashboard" handle="Dashboard" element={<Dashboard />} />
       <Route path="/profil" handle="Profil" element={<Profile />} />
       <Route path="/surat-rekomendasi" handle="Ajukan surat rekomendasi" element={<AjukanRekomendasi />} />
@@ -53,7 +54,7 @@ const rute = createRoutesFromElements(
       <Route path="/dokumen-magang/:tab?" handle="Dokumen magang" element={<DokumenMagang />} />
       <Route path="/riwayat-magang" handle="Riwayat magang" element={<RiwayatMagang />} />
     </Route>
-    <Route handle="Admin" element={<AdminShell />}>
+    <Route id="admin" handle="Admin" element={<AdminShell />}>
       <Route path="/admin" handle="Dashboard" element={<DashboardAdmin />} />
       <Route path="/admin/rekomendasi" handle="Pengajuan surat rekomendasi" element={<DaftarRekomendasi />} />
       <Route path="/admin/rekomendasi/:id" handle="Detail surat rekomendasi" element={<DetailRekomendasiAdmin />} />
@@ -76,7 +77,7 @@ const rute = createRoutesFromElements(
       <Route path="/admin/kategori-perusahaan" handle="Kategori perusahaan" element={<KategoriPerusahaan />} />
       <Route path="/admin/template-surat" handle="Templat surat" element={<TemplateSurat />} />
     </Route>
-    <Route handle="Dosen Pendamping" element={<DosenShell />}>
+    <Route id="dosen" handle="Dosen Pendamping" element={<DosenShell />}>
       <Route path="/dosen" handle="Dashboard" element={<DashboardDosen />} />
       <Route path="/dosen/bimbingan" handle="Mahasiswa bimbingan" element={<DaftarBimbingan />} />
       <Route path="/dosen/bimbingan/:id" handle="Detail mahasiswa bimbingan" element={<DetailBimbingan />} />
@@ -88,6 +89,11 @@ const rute = createRoutesFromElements(
     <Route path="*" element={<Navigate to="/" replace />} />
   </>
 );
+
+function tujuanPeran(dari, peran) {
+  const tujuan = tujuanInternal(dari);
+  return tujuan && matchRoutes(rute, tujuan)?.some(({ route }) => route.id === peran) ? tujuan : null;
+}
 
 export default function App() {
   const lokasi = useLocation();

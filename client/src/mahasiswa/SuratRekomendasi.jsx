@@ -3,7 +3,7 @@ import Muat from '../components/Muat.jsx';
 // PERAN: MAHASISWA (FR-02, FR-05, FR-10; UI-06, UI-07). Antrean validasi dan penerbitan surat milik Admin Prodi
 // (FR-03, FR-04) dibangun di src/admin/; admin mengubah pengajuan.status dan mengisi pengajuan.surat.
 import TautanBerkas from '../components/Berkas.jsx';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { api, unduhBerkas, useApi } from '../api';
 import { beritahu } from '../components/Pemberitahuan.jsx';
@@ -74,14 +74,38 @@ function Kepala({ judul, sub, denganPeriode = false }) {
 const formAwal = { nama_perusahaan: '', kepada: '', alamat_perusahaan: '', id_kategori: '', tgl_mulai: '', tgl_selesai: '', ipk: '' };
 
 export function AjukanRekomendasi() {
+  const [params] = useSearchParams();
+  const id = params.get('draft');
+  const valid = /^[1-9]\d*$/.test(id);
+  const { data, memuat, error, muat } = useApi(valid ? `/mahasiswa/rekomendasi/${id}` : null);
+
+  if (memuat) return <Muat />;
+  if (id !== null && (!valid || error || data?.status !== 'draft' || String(data.id) !== id)) {
+    return (
+      <div className="halaman">
+        <h1 className="judul">Draf surat belum bisa dibuka</h1>
+        <p role="alert">{error?.message ?? 'Draf tidak tersedia atau sudah dikirim. Pilih pengajuan dari riwayat.'}</p>
+        <div className="baris-aksi">
+          {error && <button className="btn garis" onClick={muat}>Coba lagi</button>}
+          <Link className="btn isi" to="/surat-rekomendasi/riwayat">Pilih dari riwayat</Link>
+        </div>
+      </div>
+    );
+  }
+  return <FormRekomendasi key={id ?? 'baru'} awal={data} />;
+}
+
+function FormRekomendasi({ awal }) {
   const { me, muatMe, periode, infoPeriode } = useOutletContext();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
   const { data: daftar, muat: muatDaftar } = useApi('/mahasiswa/rekomendasi');
   const { data: kelayakan, muat: muatKelayakan } = useApi('/mahasiswa/kelayakan');
   const [tahap, setTahap] = useState(0);
-  const [draft, setDraft] = useState(null);
-  const [form, setForm] = useState(formAwal);
+  const [draft, setDraft] = useState(awal);
+  const [form, setForm] = useState(() => ({
+    ...Object.fromEntries(Object.keys(formAwal).map((k) => [k, awal?.[k] ?? formAwal[k]])),
+    ipk: String(awal?.ipk ?? me.ipk ?? ''),
+  }));
   const [konfirmasiCuti, setKonfirmasiCuti] = useState('');
   const [konfirmasiIpk, setKonfirmasiIpk] = useState('');
   const [galat, setGalat] = useState(null);
@@ -90,31 +114,6 @@ export function AjukanRekomendasi() {
   const bukaPengajuan = !infoPeriode.pesan && periode?.jadwal?.find((x) => x.jenis === 'pengajuan')?.status === 'dibuka';
   const minIpk = Number(periode?.min_ipk ?? 3);
   const batasIpk = !infoPeriode.pesan && periode?.tersedia && periode.min_ipk != null ? minIpk.toFixed(2).replace('.', ',') : '';
-
-  useEffect(() => {
-    if (!params.get('draft') && me?.ipk != null) {
-      setForm((f) => (f.ipk === '' ? { ...f, ipk: String(me.ipk) } : f));
-    }
-  }, [me, params]);
-
-  // Melanjutkan draft dari riwayat (?draft=id).
-  useEffect(() => {
-    const id = params.get('draft');
-    if (!id) return;
-    api(`/mahasiswa/rekomendasi/${id}`).then((p) => {
-      if (p.status !== 'draft') return;
-      setDraft(p);
-      setForm({
-        nama_perusahaan: p.nama_perusahaan,
-        kepada: p.kepada,
-        alamat_perusahaan: p.alamat_perusahaan,
-        id_kategori: p.id_kategori ?? '',
-        tgl_mulai: p.tgl_mulai,
-        tgl_selesai: p.tgl_selesai,
-        ipk: p.ipk != null ? String(p.ipk) : (me?.ipk != null ? String(me.ipk) : ''),
-      });
-    }, (e) => setGalat(e.message));
-  }, [params, me?.ipk]);
 
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
