@@ -1,3 +1,4 @@
+import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — surat rekomendasi (FR-03, FR-04, FR-05).
@@ -38,14 +39,15 @@ function HasilMassal({ hasil, onTutup }) {
 export function DaftarRekomendasi() {
   const [params, setParams] = useSearchParams();
   const status = FILTER.some(([k]) => k === params.get('status')) ? params.get('status') : 'semua';
-  const [cari, setCari] = useState('');
+  const [{ cari }, saringDaftar] = useFilterDaftar({ cari: '' });
   const { data, error, muat } = useApi(`/admin/rekomendasi?status=${status}&q=${encodeURIComponent(cari)}`);
+  const detail = useDetailDaftar(data);
   const [pilih, setPilih] = useState(new Set());
   const [hasil, setHasil] = useState(null);
   const [konfirmasi, setKonfirmasi] = useState(false);
   const { sibuk, galat, jalan } = useAksi(muat);
 
-  const ganti = (k) => { setParams({ status: k }); setPilih(new Set()); setHasil(null); };
+  const ganti = (k) => { setParams({ status: k }, { state: { filter: { cari } } }); setPilih(new Set()); setHasil(null); };
   const ids = [...pilih];
   const bisaDipilih = (p) => p.status === 'diajukan';
   const centang = (id) => setPilih((s) => { const b = new Set(s); if (b.has(id)) b.delete(id); else b.add(id); return b; });
@@ -81,7 +83,7 @@ export function DaftarRekomendasi() {
 
       <section className="kartu">
         <div className="alat-tabel">
-          <input type="search" placeholder="Cari nama, NPM, atau perusahaan…" aria-label="Cari pengajuan" value={cari} onChange={(e) => setCari(e.target.value)} />
+          <input type="search" placeholder="Cari nama, NPM, atau perusahaan…" aria-label="Cari pengajuan" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
           <select aria-label="Status pengajuan" value={status} onChange={(e) => ganti(e.target.value)}>
             {FILTER.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
@@ -108,7 +110,7 @@ export function DaftarRekomendasi() {
                     <td>{p.nama_perusahaan}</td>
                     <td>{tanggalAngka(p.diajukan_pada)}</td>
                     <td><StatusRek p={p} /></td>
-                    <td><Link className="btn garis kecil" to={`/admin/rekomendasi/${p.id}`}>{p.status === 'diajukan' ? 'Periksa' : p.status === 'diterbitkan' ? 'Lihat Surat' : 'Detail'}</Link></td>
+                    <td><Link className="btn garis kecil" to={`/admin/rekomendasi/${p.id}`} {...detail(`baris-${p.id}`)}>{p.status === 'diajukan' ? 'Periksa' : p.status === 'diterbitkan' ? 'Lihat Surat' : 'Detail'}</Link></td>
                   </tr>
                 ))}
               </tbody>
@@ -184,6 +186,7 @@ function DialogTerbit({ p, ulang, sibuk, jalan, onTutup, onKirim }) {
 }
 
 export function DetailRekomendasiAdmin() {
+  const daftar = useKembaliDaftar('/admin/rekomendasi');
   const { id } = useParams();
   const { data: p, error, muat } = useApi(`/admin/rekomendasi/${id}`);
   const [catatan, setCatatan] = useState('');
@@ -207,7 +210,7 @@ export function DetailRekomendasiAdmin() {
         <h1 className="judul">{terbit ? 'Detail Pengajuan Surat Rekomendasi' : 'Detail Pemeriksaan Surat Rekomendasi'}</h1>
         <p className="sub">Pengajuan {m.nama} · {tanggalAngka(p.diajukan_pada)} · {p.nomor}</p>
       </header>
-      <Link to="/admin/rekomendasi" className="kembali">← Kembali ke daftar</Link>
+      <Link {...daftar} className="kembali">← Kembali ke daftar</Link>
       {galat && <p className="banner-galat" role="alert">{galat}</p>}
       {p.status === 'ditolak' && <p className="banner-galat" role="status"><strong>Pengajuan ditolak</strong>{p.alasan_penolakan}</p>}
       {p.status === 'draft' && <p className="banner-peringatan" role="status"><strong>Perlu perbaikan dari mahasiswa</strong>{p.alasan_penolakan}</p>}

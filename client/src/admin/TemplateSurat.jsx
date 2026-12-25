@@ -58,9 +58,9 @@ export default function TemplateSurat() {
 
       <section className="kartu">
         <h2>Daftar template</h2>
-        <div className="tab-garis">
+        <div className="tab-garis" role="group" aria-label="Jenis surat">
           {TAB.map(([k, label]) => (
-            <button key={k} type="button" className={jenisFilter === k ? 'aktif' : ''} onClick={() => ubahTab(k)}>{label}</button>
+            <button key={k} type="button" aria-pressed={jenisFilter === k} className={jenisFilter === k ? 'aktif' : ''} onClick={() => ubahTab(k)}>{label}</button>
           ))}
         </div>
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : daftar.length === 0 ? (

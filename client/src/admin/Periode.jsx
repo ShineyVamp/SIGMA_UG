@@ -1,10 +1,11 @@
+import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — informasi dan pengaturan periode magang (FR-09). Periode terbaru yang dipublikasikan menjadi periode berjalan
 // di seluruh sistem (landing, dashboard mahasiswa, batas pengajuan surat, konversi, dan laporan). Draft belum terlihat mahasiswa.
 // Status tampilan: Aktif (dipublikasikan), Draft, Selesai (semua tenggat sudah lewat).
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, useAksi, useApi } from '../api';
 import Dialog from '../components/Dialog.jsx';
 import { tanggalAngka, tanggalPanjang } from '../format';
@@ -22,9 +23,9 @@ const pendek = (v) => (v ? tanggalAngka(v) : '–');
 const Status = ({ nilai }) => <span className={`badge ${STATUS[nilai][1]}`}>{STATUS[nilai][0]}</span>;
 
 export function DaftarPeriode() {
-  const [cari, setCari] = useState('');
-  const [status, setStatus] = useState('semua');
+  const [{ cari, status }, saringDaftar] = useFilterDaftar({ cari: '', status: 'semua' });
   const { data, error, muat } = useApi(`/admin/periode?status=${status}&q=${encodeURIComponent(cari)}`);
+  const detail = useDetailDaftar(data);
   const [ubah, setUbah] = useState(null); // periode yang akan diaktifkan / dinonaktifkan
   const { sibuk, galat, jalan } = useAksi(muat);
   const aktif = ubah?.status_tampil === 'aktif';
@@ -36,14 +37,14 @@ export function DaftarPeriode() {
           <h1 className="judul">Informasi Periode</h1>
           <p className="sub">Atur jadwal pengajuan surat, konversi SKS, dan pengumpulan dokumen. Periode terbaru yang dipublikasikan menjadi periode berjalan.</p>
         </div>
-        <Link to="/admin/periode/baru" className="btn kuning">+ Tambah Periode</Link>
+        <Link to="/admin/periode/baru" {...detail('tambah-periode')} className="btn kuning">+ Tambah Periode</Link>
       </header>
       {galat && <p className="banner-galat" role="alert">{galat}</p>}
 
       <section className="kartu">
         <div className="alat-tabel">
-          <input type="search" placeholder="Cari tahun akademik atau nama periode…" aria-label="Cari periode" value={cari} onChange={(e) => setCari(e.target.value)} />
-          <select aria-label="Status periode" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <input type="search" placeholder="Cari tahun akademik atau nama periode…" aria-label="Cari periode" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
+          <select aria-label="Status periode" value={status} onChange={(e) => saringDaftar({ status: e.target.value })}>
             <option value="semua">Semua Status</option><option value="aktif">Aktif</option><option value="draft">Draft</option><option value="selesai">Selesai</option>
           </select>
         </div>
@@ -62,8 +63,8 @@ export function DaftarPeriode() {
                     <td>{pendek(p.tgl_tutup)}</td><td>{pendek(p.batas_konversi)}</td><td>{pendek(p.batas_laporan)}</td>
                     <td><Status nilai={p.status_tampil} /></td>
                     <td className="td-aksi">
-                      <Link className="btn garis kecil" to={`/admin/periode/${p.id_periode}`}>Detail</Link>
-                      <Link className="btn garis kecil" to={`/admin/periode/${p.id_periode}/ubah`}>Edit</Link>
+                      <Link className="btn garis kecil" to={`/admin/periode/${p.id_periode}`} {...detail(`baris-${p.id_periode}`)}>Detail</Link>
+                      <Link className="btn garis kecil" to={`/admin/periode/${p.id_periode}/ubah`} {...detail(`ubah-${p.id_periode}`)}>Edit</Link>
                       {p.status_tampil !== 'selesai' && <button className={`btn garis kecil${p.status_tampil === 'aktif' ? ' bahaya' : ''}`} onClick={() => setUbah(p)}>{p.status_tampil === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>}
                     </td>
                   </tr>
@@ -88,6 +89,8 @@ export function DaftarPeriode() {
 }
 
 export function DetailPeriode() {
+  const daftar = useKembaliDaftar('/admin/periode');
+  const { state } = useLocation();
   const { id } = useParams();
   const { data: p, error } = useApi(`/admin/periode/${id}`);
   if (error) return <p className="sub" role="alert">{error.message}</p>;
@@ -95,7 +98,7 @@ export function DetailPeriode() {
   const ket = [['Maksimal Konversi', `${2} kali`], ['Minimal Semester', p.min_semester], ['Minimal IPK', Number(p.min_ipk).toFixed(2)], ['Ketentuan Nilai', 'Tidak ada nilai E']];
   return (
     <div className="halaman admin-lebar">
-      <Link to="/admin/periode" className="kembali">← Kembali ke Informasi Periode</Link>
+      <Link {...daftar} className="kembali">← Kembali ke Informasi Periode</Link>
       <header className="halaman-kepala masuk">
         <div>
           <h1 className="judul">Detail Periode {p.tahun_akademik}</h1>
@@ -103,7 +106,7 @@ export function DetailPeriode() {
         </div>
         <div className="aksi-keputusan" style={{ marginTop: 0 }}>
           <Status nilai={p.status_tampil} />
-          <Link to={`/admin/periode/${p.id_periode}/ubah`} className="btn isi kecil">Edit Periode</Link>
+          <Link to={`/admin/periode/${p.id_periode}/ubah`} state={state} className="btn isi kecil">Edit Periode</Link>
         </div>
       </header>
 
@@ -143,6 +146,7 @@ export function DetailPeriode() {
 
 // Formulir "Tambah Periode" / ubah periode. Maks. konversi (2 kali) dan syarat nilai E ditetapkan SRS (BR-02, BR-03), jadi hanya tampil.
 export function FormPeriode() {
+  const daftar = useKembaliDaftar('/admin/periode');
   const { id } = useParams();
   const navigate = useNavigate();
   const { data: ada, error } = useApi(id ? `/admin/periode/${id}` : null);
@@ -155,7 +159,7 @@ export function FormPeriode() {
 
   const simpan = (status) => jalan(async () => {
     await api(id ? `/admin/periode/${id}` : '/admin/periode', { method: id ? 'PUT' : 'POST', body: { ...form, status } });
-    navigate('/admin/periode');
+    navigate(daftar.to, { state: daftar.state });
   }, { judul: status === 'draft' ? 'Draft periode tersimpan' : id ? 'Perubahan periode tersimpan' : 'Periode dipublikasikan', teks: status === 'draft' ? null : 'Jadwal dan ketentuan langsung berlaku.' });
 
   if (id && error) return <p className="sub" role="alert">{error.message}</p>;
@@ -164,7 +168,7 @@ export function FormPeriode() {
 
   return (
     <div className="halaman admin-lebar">
-      <Link to="/admin/periode" className="kembali">← Kembali ke Informasi Periode</Link>
+      <Link {...daftar} className="kembali">← Kembali ke Informasi Periode</Link>
       <header className="masuk"><h1 className="judul">{id ? 'Edit Periode' : 'Tambah Periode'}</h1></header>
       {galat && <p className="banner-galat" role="alert">{galat}</p>}
 
@@ -230,7 +234,7 @@ export function FormPeriode() {
         </section>
 
         <div className="baris-aksi" style={{ justifyContent: 'flex-start' }}>
-          <button className="btn garis" type="button" onClick={() => navigate('/admin/periode')}>Batal</button>
+          <button className="btn garis" type="button" onClick={() => navigate(daftar.to, { state: daftar.state })}>Batal</button>
           {(!id || draft) && <button className="btn garis" type="button" disabled={sibuk} onClick={() => formRef.current.reportValidity() && simpan('draft')}>Simpan Draft</button>}
           <button className="btn kuning" type="submit" disabled={sibuk}>{sibuk ? 'Menyimpan…' : id ? 'Simpan Perubahan' : 'Publikasikan Periode'}</button>
         </div>

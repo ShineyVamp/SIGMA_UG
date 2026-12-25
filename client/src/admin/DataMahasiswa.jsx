@@ -1,3 +1,4 @@
+import { useKembaliDaftar } from '../components/daftar';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — verifikasi data diri mahasiswa (FR-16; UI-12). Daftar mahasiswa ada di Manajemen Akun, tab Mahasiswa (admin/Akun.jsx). Sistem belum terhubung ke StudentSite, jadi admin mencocokkan
 // data yang diisi mahasiswa dengan data akademik resmi sebelum pengajuannya bisa divalidasi.
@@ -11,6 +12,7 @@ import { tanggalAngka } from '../format';
 const ya = (v) => (v ? 'Ya' : 'Tidak');
 
 export function DetailMahasiswa() {
+  const daftar = useKembaliDaftar('/admin/akun?tab=mahasiswa');
   const { id } = useParams();
   const { data: m, error, muat } = useApi(`/admin/mahasiswa/${id}`);
   const [catatan, setCatatan] = useState('');
@@ -25,7 +27,7 @@ export function DetailMahasiswa() {
 
   return (
     <div className="halaman" style={{ maxWidth: 860 }}>
-      <Link to="/admin/akun?tab=mahasiswa" className="kembali">← Kembali ke Manajemen Akun</Link>
+      <Link {...daftar} className="kembali">← Kembali ke Manajemen Akun</Link>
       <header className="masuk">
         <h1 className="judul">{m.nama}</h1>
         <p className="sub">{m.npm} · {m.email}</p>
@@ -73,7 +75,7 @@ export function DetailMahasiswa() {
         {!yakinLepas ? <button type="button" className="btn garis" style={{ marginTop: 12 }} onClick={() => setYakinLepas(true)}>Lepas NPM…</button> : (
           <div className="baris-aksi" style={{ marginTop: 12 }}>
             <button type="button" className="btn garis" onClick={() => setYakinLepas(false)}>Batal</button>
-            <button type="button" className="btn kuning" disabled={sibuk} onClick={() => jalan(async () => { await api(`/admin/mahasiswa/${id}/lepas-npm`, { method: 'POST' }); navigate('/admin/akun?tab=mahasiswa'); }, { judul: 'NPM dilepas', teks: 'Akun dinonaktifkan dan data diri dihapus. Pemilik NPM dapat mendaftar ulang.' })}>Ya, lepas NPM</button>
+            <button type="button" className="btn kuning" disabled={sibuk} onClick={() => jalan(async () => { await api(`/admin/mahasiswa/${id}/lepas-npm`, { method: 'POST' }); navigate(daftar.to, { state: daftar.state }); }, { judul: 'NPM dilepas', teks: 'Akun dinonaktifkan dan data diri dihapus. Pemilik NPM dapat mendaftar ulang.' })}>Ya, lepas NPM</button>
           </div>
         )}
       </section>

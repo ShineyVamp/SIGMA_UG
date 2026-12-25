@@ -100,8 +100,6 @@
   .kv-polos .lebar { grid-column: auto; }
   .ringkas { padding: 16px; }
   .alat-tabel > * { flex: 1 1 100%; min-width: 0; max-width: none; }
-  .tab-garis { overflow-x: auto; }
-  .tab-garis button { white-space: nowrap; }
   .panel-pratinjau iframe { height: 360px; }
   .dialog { padding: 20px 18px; }
 }
@@ -117,10 +115,6 @@
 .kv-polos.satu-kolom { grid-template-columns: 1fr; }
 .sub-judul { margin: 14px 0 8px; font-size: 13px; font-weight: 600; color: var(--violet-24); }
 
-.tab-garis { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--grey-92); }
-.tab-garis button { position: relative; padding: 10px 16px; border: 0; background: none; cursor: pointer; font-size: 14px; color: var(--blue-42); }
-.tab-garis button:hover { color: var(--violet-24); }
-.tab-garis button.aktif { font-weight: 600; color: var(--violet-24); box-shadow: inset 0 -2px 0 var(--violet-33); }
 
 .halaman-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--violet-39); }
 .halaman-nav .kanan { display: flex; gap: 8px; }

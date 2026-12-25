@@ -1,6 +1,7 @@
+import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import EditorPemetaan from './PemetaanKonversi.jsx';
 import './konversi.css';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -45,29 +46,15 @@ function Ringkasan({ status, pilih }) {
   );
 }
 
-let posisiDaftar;
-
 export function DaftarKonversi() {
   const [params, setParams] = useSearchParams();
-  const { key, state } = useLocation();
   const status = FILTER.some(([nilai]) => nilai === params.get('status')) ? params.get('status') : 'semua';
-  const cari = state?.cari ?? '';
+  const [{ cari }] = useFilterDaftar({ cari: '' });
   const { data, error, muat } = useApi(`/admin/konversi?status=${status}&q=${encodeURIComponent(cari)}`);
-  const pulihkan = useRef(state?.asal ?? key);
-
-  useLayoutEffect(() => {
-    if (!data || !pulihkan.current) return;
-    if (posisiDaftar?.key === pulihkan.current) {
-      const tombol = document.getElementById(posisiDaftar.aksi);
-      tombol?.focus({ preventScroll: true });
-      window.scrollTo({ top: posisiDaftar.y, behavior: 'instant' });
-    }
-    pulihkan.current = null;
-  }, [data]);
+  const detail = useDetailDaftar(data);
 
   function saring(nilai, kata) {
-    pulihkan.current = null;
-    setParams({ status: nilai }, { replace: true, state: { cari: kata } });
+    setParams({ status: nilai }, { replace: true, state: { filter: { cari: kata } } });
   }
 
   return (
@@ -118,10 +105,9 @@ export function DaftarKonversi() {
                       <td>{tanggalAngka(k.diajukan_pada)}</td>
                       <td><Status nilai={k.status} /></td>
                       <td>
-                        <Link id={`pengajuan-${k.id}`} className="btn garis" to={`/admin/konversi/${k.id}`}
+                        <Link className="btn garis" to={`/admin/konversi/${k.id}`}
                           aria-label={`${aksi} pengajuan ${k.mahasiswa.nama}, ${k.mahasiswa.npm}`}
-                          state={{ asal: key, status, cari }}
-                          onClick={(e) => { posisiDaftar = { key, y: window.scrollY, aksi: e.currentTarget.id }; }}>
+                          {...detail(`pengajuan-${k.id}`)}>
                           {aksi}
                         </Link>
                       </td>
@@ -358,10 +344,10 @@ export function DetailKonversiAdmin() {
 
 function Kembali({ to, children }) {
   const { state } = useLocation();
-  const tujuan = to === '/admin/konversi' && state?.status ? `${to}?status=${encodeURIComponent(state.status)}` : to;
-  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [to]);
+  const daftar = useKembaliDaftar('/admin/konversi');
+  const tujuan = to === '/admin/konversi' ? daftar : { to, state };
   return (
-    <Link className="knv-kembali" to={tujuan} state={state}>
+    <Link className="knv-kembali" {...tujuan}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M20 12H4m7-7-7 7 7 7" />
       </svg>

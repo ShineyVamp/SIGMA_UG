@@ -1,3 +1,5 @@
+import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
+import { TabPanel } from '../components/Tabs.jsx';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — penugasan dosen pendamping (FR-11). Dosen ditetapkan (atau diganti) untuk konversi yang sudah disetujui;
@@ -12,9 +14,10 @@ const TAB = [['belum', 'Belum Ditugaskan'], ['sudah', 'Sudah Ditugaskan']];
 export function DaftarPenugasan() {
   const [params, setParams] = useSearchParams();
   const tab = TAB.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'belum';
-  const [cari, setCari] = useState('');
+  const [{ cari }, saringDaftar] = useFilterDaftar({ cari: '' });
   const { data: r } = useApi('/admin/penugasan/ringkasan');
   const { data, error } = useApi(`/admin/konversi?penugasan=${tab}&q=${encodeURIComponent(cari)}`);
+  const detail = useDetailDaftar(data);
   const kartu = [['Total Disetujui', r?.total], ['Belum Ditugaskan', r?.belum], ['Sudah Ditugaskan', r?.sudah]];
 
   return (
@@ -28,37 +31,38 @@ export function DaftarPenugasan() {
       </section>
 
       <section className="kartu">
-        <div className="tab-garis" role="tablist">
-          {TAB.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'aktif' : ''} onClick={() => setParams({ tab: k })}>{label}</button>)}
-        </div>
-        <div className="alat-tabel">
-          <input type="search" placeholder="Cari nama, NPM, atau perusahaan…" aria-label="Cari mahasiswa" value={cari} onChange={(e) => setCari(e.target.value)} />
-        </div>
-        {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
-          <p className="kosong">{tab === 'belum' ? 'Semua konversi yang disetujui sudah punya dosen pendamping.' : 'Belum ada penugasan.'}</p>
-        ) : (
-          <Tabel>
-            <table>
-              <thead><tr><th>No</th><th>Nama Mahasiswa</th><th>NPM</th><th>Perusahaan</th><th>Tanggal Disetujui</th>{tab === 'sudah' && <th>Dosen Pendamping</th>}<th><span className="sr">Aksi</span></th></tr></thead>
-              <tbody>
-                {data.map((k, i) => (
-                  <tr key={k.id}>
-                    <td>{i + 1}</td><td>{k.mahasiswa.nama}</td><td>{k.mahasiswa.npm}</td><td>{k.nama_perusahaan}</td>
-                    <td>{k.disetujui_pada ? tanggalAngka(k.disetujui_pada) : '–'}</td>
-                    {tab === 'sudah' && <td>{k.dosen?.nama}</td>}
-                    <td><Link className={`btn kecil ${k.dosen ? 'garis' : 'kuning'}`} to={`/admin/penugasan/${k.id}`}>{k.dosen ? 'Detail' : 'Tugaskan'}</Link></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Tabel>
-        )}
+        <TabPanel label="Status penugasan" items={TAB} aktif={tab}
+          onPilih={(tab) => setParams({ tab }, { replace: true, state: { filter: { cari } } })}>
+          <div className="alat-tabel">
+            <input type="search" placeholder="Cari nama, NPM, atau perusahaan…" aria-label="Cari mahasiswa" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
+          </div>
+          {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
+            <p className="kosong">{tab === 'belum' ? 'Semua konversi yang disetujui sudah punya dosen pendamping.' : 'Belum ada penugasan.'}</p>
+          ) : (
+            <Tabel>
+              <table>
+                <thead><tr><th>No</th><th>Nama Mahasiswa</th><th>NPM</th><th>Perusahaan</th><th>Tanggal Disetujui</th>{tab === 'sudah' && <th>Dosen Pendamping</th>}<th><span className="sr">Aksi</span></th></tr></thead>
+                <tbody>
+                  {data.map((k, i) => (
+                    <tr key={k.id}>
+                      <td>{i + 1}</td><td>{k.mahasiswa.nama}</td><td>{k.mahasiswa.npm}</td><td>{k.nama_perusahaan}</td>
+                      <td>{k.disetujui_pada ? tanggalAngka(k.disetujui_pada) : '–'}</td>
+                      {tab === 'sudah' && <td>{k.dosen?.nama}</td>}
+                      <td><Link className={`btn kecil ${k.dosen ? 'garis' : 'kuning'}`} to={`/admin/penugasan/${k.id}`} {...detail(`baris-${k.id}`)}>{k.dosen ? 'Detail' : 'Tugaskan'}</Link></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Tabel>
+          )}
+        </TabPanel>
       </section>
     </div>
   );
 }
 
 export function DetailPenugasan() {
+  const daftar = useKembaliDaftar('/admin/penugasan');
   const { id } = useParams();
   const { data: k, error, muat } = useApi(`/admin/konversi/${id}`);
   const { data: dosen } = useApi('/admin/dosen');
@@ -78,7 +82,7 @@ export function DetailPenugasan() {
 
   return (
     <div className="halaman admin-lebar">
-      <Link to="/admin/penugasan" className="kembali">← Kembali ke daftar</Link>
+      <Link {...daftar} className="kembali">← Kembali ke daftar</Link>
       <header className="masuk">
         <h1 className="judul">{k.dosen && !ganti ? 'Detail Penugasan' : 'Penugasan Dosen Pendamping'}</h1>
         <p className="sub">{m.nama} · {k.nama_perusahaan}</p>

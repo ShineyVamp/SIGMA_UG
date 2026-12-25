@@ -1,9 +1,9 @@
+import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
 import ProgresDokumen from '../components/ProgresDokumen.jsx';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — monitoring magang (hanya baca). Admin memantau pengumpulan dokumen akhir mahasiswa; pemeriksaan dokumen
 // dilakukan Dosen Pendamping (FR-14), jadi halaman ini tidak punya tombol setujui/tolak.
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApi } from '../api';
 import Badge from '../components/Badge.jsx';
@@ -16,14 +16,12 @@ const STATUS_DOK = { belum_lengkap: ['Belum Lengkap', 'merah'], menunggu: ['Menu
 const Lencana = ({ peta, nilai }) => <span className={`badge ${peta[nilai][1]}`}>{peta[nilai][0]}</span>;
 
 export function DaftarMonitoring() {
-  const [cari, setCari] = useState('');
-  const [magang, setMagang] = useState('semua');
-  const [dokumen, setDokumen] = useState('semua');
-  const [halaman, setHalaman] = useState(1);
+  const [{ cari, magang, dokumen, halaman }, saringDaftar] = useFilterDaftar({ cari: '', magang: 'semua', dokumen: 'semua', halaman: 1 });
   const { data, error } = useApi(`/admin/monitoring?q=${encodeURIComponent(cari)}&magang=${magang}&dokumen=${dokumen}&halaman=${halaman}`);
+  const detail = useDetailDaftar(data);
   const s = data?.stat;
   const kartu = [['Total Mahasiswa Magang', s?.total], ['Magang Berjalan', s?.berjalan], ['Menunggu Pengumpulan', s?.menunggu_pengumpulan], ['Dokumen Belum Lengkap', s?.belum_lengkap], ['Menunggu Pemeriksaan', s?.menunggu_pemeriksaan], ['Selesai Diperiksa', s?.selesai_diperiksa]];
-  const saring = (set) => (e) => { set(e.target.value); setHalaman(1); };
+  const saring = (nama) => (e) => saringDaftar({ [nama]: e.target.value, halaman: 1 });
   const jumlahHalaman = data ? Math.max(1, Math.ceil(data.total / data.per_halaman)) : 1;
 
   return (
@@ -38,11 +36,11 @@ export function DaftarMonitoring() {
 
       <section className="kartu">
         <div className="alat-tabel">
-          <input type="search" placeholder="Cari nama, NPM, perusahaan, atau dosen…" aria-label="Cari mahasiswa" value={cari} onChange={saring(setCari)} />
-          <select aria-label="Status pelaksanaan" value={magang} onChange={saring(setMagang)}>
+          <input type="search" placeholder="Cari nama, NPM, perusahaan, atau dosen…" aria-label="Cari mahasiswa" value={cari} onChange={saring('cari')} />
+          <select aria-label="Status pelaksanaan" value={magang} onChange={saring('magang')}>
             <option value="semua">Semua Status Pelaksanaan</option><option value="berjalan">Berjalan</option><option value="selesai">Selesai</option>
           </select>
-          <select aria-label="Status dokumen" value={dokumen} onChange={saring(setDokumen)}>
+          <select aria-label="Status dokumen" value={dokumen} onChange={saring('dokumen')}>
             <option value="semua">Semua Status Dokumen</option><option value="belum_lengkap">Belum Lengkap</option><option value="menunggu">Menunggu Pemeriksaan</option><option value="selesai">Selesai Diperiksa</option>
           </select>
         </div>
@@ -64,7 +62,7 @@ export function DaftarMonitoring() {
                         <small className="kecil-abu">{x.progres.disetujui}/{x.progres.total} disetujui · <Lencana peta={STATUS_DOK} nilai={x.status_dokumen} /></small>
                       </td>
                       <td><Lencana peta={STATUS_MAGANG} nilai={x.status_magang} /></td>
-                      <td><Link className="btn garis kecil" to={`/admin/monitoring/${x.id}`}>Detail</Link></td>
+                      <td><Link className="btn garis kecil" to={`/admin/monitoring/${x.id}`} {...detail(`baris-${x.id}`)}>Detail</Link></td>
                     </tr>
                   ))}
                 </tbody>
@@ -73,8 +71,8 @@ export function DaftarMonitoring() {
             <div className="halaman-nav">
               <span>{data.total} mahasiswa · Halaman {data.halaman} dari {jumlahHalaman}</span>
               <div className="kanan">
-                <button className="btn garis kecil" disabled={data.halaman <= 1} onClick={() => setHalaman(data.halaman - 1)}>Sebelumnya</button>
-                <button className="btn garis kecil" disabled={data.halaman >= jumlahHalaman} onClick={() => setHalaman(data.halaman + 1)}>Berikutnya</button>
+                <button className="btn garis kecil" disabled={data.halaman <= 1} onClick={() => saringDaftar({ halaman: data.halaman - 1 })}>Sebelumnya</button>
+                <button className="btn garis kecil" disabled={data.halaman >= jumlahHalaman} onClick={() => saringDaftar({ halaman: data.halaman + 1 })}>Berikutnya</button>
               </div>
             </div>
           </>
@@ -88,6 +86,7 @@ const DOK_BADGE = { belum_diunggah: 'belum_diunggah', menunggu: 'menunggu', dise
 const DOK_LABEL = { menunggu: 'Menunggu Pemeriksaan', disetujui: 'Disetujui', belum_diunggah: 'Belum Diunggah', perlu_perbaikan: 'Perlu Perbaikan' };
 
 export function DetailMonitoring() {
+  const daftar = useKembaliDaftar('/admin/monitoring');
   const { id } = useParams();
   const { data: k, error } = useApi(`/admin/monitoring/${id}`);
   if (error) return <p className="sub" role="alert">{error.message}</p>;
@@ -97,7 +96,7 @@ export function DetailMonitoring() {
 
   return (
     <div className="halaman admin-lebar">
-      <Link to="/admin/monitoring" className="kembali">← Kembali ke Monitoring Magang</Link>
+      <Link {...daftar} className="kembali">← Kembali ke Monitoring Magang</Link>
       <header className="masuk">
         <h1 className="judul">Detail Monitoring Magang</h1>
         <p className="sub">{m.nama} · {m.npm}</p>

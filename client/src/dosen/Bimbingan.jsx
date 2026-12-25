@@ -1,9 +1,9 @@
+import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
 import ProgresDokumen from '../components/ProgresDokumen.jsx';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: DOSEN PENDAMPING — dashboard, daftar mahasiswa bimbingan, dan detail mahasiswa (FR-14, US-19).
 // Pemeriksaan dokumen ada di dosen/Monitoring.jsx.
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApi } from '../api';
 import Badge from '../components/Badge.jsx';
@@ -80,9 +80,9 @@ export function DashboardDosen() {
 }
 
 export function DaftarBimbingan() {
-  const [cari, setCari] = useState('');
-  const [magang, setMagang] = useState('semua');
+  const [{ cari, magang }, saringDaftar] = useFilterDaftar({ cari: '', magang: 'semua' });
   const { data, error } = useApi(`/dosen/bimbingan?q=${encodeURIComponent(cari)}&magang=${magang}`);
+  const detail = useDetailDaftar(data);
   return (
     <div className="halaman admin-lebar">
       <header className="masuk">
@@ -92,10 +92,10 @@ export function DaftarBimbingan() {
       <section className="kartu">
         <div className="alat-tabel">
           <label style={{ flex: '1 1 320px' }}>Cari nama atau NPM
-            <input type="search" placeholder="contoh: Zaki atau 10122001" value={cari} onChange={(e) => setCari(e.target.value)} />
+            <input type="search" placeholder="contoh: Zaki atau 10122001" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
           </label>
           <label>Status magang
-            <select value={magang} onChange={(e) => setMagang(e.target.value)}><option value="semua">Semua</option><option value="berjalan">Berjalan</option><option value="selesai">Selesai</option></select>
+            <select value={magang} onChange={(e) => saringDaftar({ magang: e.target.value })}><option value="semua">Semua</option><option value="berjalan">Berjalan</option><option value="selesai">Selesai</option></select>
           </label>
         </div>
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? <p className="kosong">Belum ada mahasiswa bimbingan yang cocok.</p> : (
@@ -112,7 +112,7 @@ export function DaftarBimbingan() {
                       <small className="kecil-abu">{x.progres.disetujui} dari {x.progres.total} dokumen wajib</small>
                     </td>
                     <td><Badge nilai={x.status_magang === 'selesai' ? 'selesai' : 'berjalan'} /></td>
-                    <td><Link className="btn garis kecil" to={`/dosen/bimbingan/${x.id}`}>Detail</Link></td>
+                    <td><Link className="btn garis kecil" to={`/dosen/bimbingan/${x.id}`} {...detail(`baris-${x.id}`)}>Detail</Link></td>
                   </tr>
                 ))}
               </tbody>
@@ -125,6 +125,7 @@ export function DaftarBimbingan() {
 }
 
 export function DetailBimbingan() {
+  const daftar = useKembaliDaftar('/dosen/bimbingan');
   const { id } = useParams();
   const { data: b, error } = useApi(`/dosen/bimbingan/${id}`);
   if (error) return <p className="sub" role="alert">{error.message}</p>;
@@ -133,7 +134,7 @@ export function DetailBimbingan() {
   const disetujui = ['diterbitkan', 'selesai'].includes(k.status);
   return (
     <div className="halaman admin-lebar">
-      <Link to="/dosen/bimbingan" className="kembali">← Kembali ke Mahasiswa Bimbingan</Link>
+      <Link {...daftar} className="kembali">← Kembali ke Mahasiswa Bimbingan</Link>
       <section className="kartu profil-kepala masuk">
         <span className="avatar-besar" aria-hidden="true">{inisial(b.nama)}</span>
         <div style={{ flex: 1 }}>

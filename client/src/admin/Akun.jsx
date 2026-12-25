@@ -1,3 +1,5 @@
+import { useDetailDaftar, useFilterDaftar } from '../components/daftar';
+import { TabPanel } from '../components/Tabs.jsx';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — manajemen akun (FR-16). Tab Dosen: buat akun Dosen Pendamping, aktifkan/nonaktifkan.
@@ -133,16 +135,16 @@ function TabDosen() {
 }
 
 function TabMahasiswa() {
-  const [cari, setCari] = useState('');
-  const [status, setStatus] = useState('semua');
+  const [{ cari, status }, saringDaftar] = useFilterDaftar({ cari: '', status: 'semua' });
   const { data, error, muat } = useApi(`/admin/mahasiswa?q=${encodeURIComponent(cari)}${status === 'semua' ? '' : `&status=${status}`}`);
+  const detail = useDetailDaftar(data);
   const [ubah, setUbah] = useState(null);
   const [hapus, setHapus] = useState(null);
   return (
     <>
       <div className="alat-tabel">
-        <input type="search" placeholder="Cari nama, NPM, atau email…" aria-label="Cari mahasiswa" value={cari} onChange={(e) => setCari(e.target.value)} />
-        <select aria-label="Status verifikasi" value={status} onChange={(e) => setStatus(e.target.value)}>
+        <input type="search" placeholder="Cari nama, NPM, atau email…" aria-label="Cari mahasiswa" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
+        <select aria-label="Status verifikasi" value={status} onChange={(e) => saringDaftar({ status: e.target.value })}>
           <option value="semua">Semua Status</option><option value="menunggu">Menunggu Verifikasi</option><option value="terverifikasi">Terverifikasi</option><option value="tidak_sesuai">Tidak Sesuai</option>
         </select>
       </div>
@@ -158,7 +160,7 @@ function TabMahasiswa() {
                   <td><StatusAkun aktif={m.is_aktif} /></td>
                   <td>
                     <div className="aksi-akun">
-                    <Link className="btn garis kecil" to={`/admin/mahasiswa/${m.id}`}>{m.status_verifikasi === 'menunggu' ? 'Verifikasi' : 'Detail'}</Link>
+                    <Link className="btn garis kecil" to={`/admin/mahasiswa/${m.id}`} {...detail(`baris-${m.id}`)}>{m.status_verifikasi === 'menunggu' ? 'Verifikasi' : 'Detail'}</Link>
                     <button className={`btn garis kecil${m.is_aktif ? ' bahaya' : ''}`} onClick={() => setUbah(m)}>{m.is_aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
                     <button className="btn garis kecil bahaya" onClick={() => setHapus(m)}>Hapus</button>
                     </div>
@@ -185,10 +187,10 @@ export default function Akun() {
         <p className="sub">Kelola akun Dosen Pendamping dan pantau verifikasi data diri mahasiswa.</p>
       </header>
       <section className="kartu">
-        <div className="tab-garis" role="tablist">
-          {TAB.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'aktif' : ''} onClick={() => setParams({ tab: k })}>{label}</button>)}
-        </div>
-        {tab === 'dosen' ? <TabDosen /> : <TabMahasiswa />}
+        <TabPanel label="Jenis akun" items={TAB} aktif={tab}
+          onPilih={(tab) => setParams({ tab }, { replace: true })}>
+          {tab === 'dosen' ? <TabDosen /> : <TabMahasiswa />}
+        </TabPanel>
       </section>
     </div>
   );

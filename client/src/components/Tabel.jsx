@@ -17,6 +17,7 @@ export default function Tabel({ children, className = '', style }) {
     }
 
     const ukur = () => setLebar(area.scrollWidth > area.clientWidth + 1);
+    ukur();
     const ukuran = new ResizeObserver(ukur);
     ukuran.observe(area);
     ukuran.observe(tabel);
