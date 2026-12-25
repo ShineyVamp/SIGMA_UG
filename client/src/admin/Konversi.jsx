@@ -65,8 +65,8 @@ export function DaftarKonversi() {
           <p className="knv-catatan">Periksa berkas penerimaan dan silabus, petakan mata kuliah, lalu setujui konversi.</p>
         </div>
         <div className="knv-aksi">
-          <Link to="/admin/mata-kuliah" className="btn garis">Mata Kuliah</Link>
-          <Link to="/admin/template-surat?jenis=konversi" className="btn garis">Templat Surat</Link>
+          <Link to="/admin/mata-kuliah" {...detail('kelola-matkul')} className="btn garis">Mata Kuliah</Link>
+          <Link to="/admin/template-surat?jenis=konversi" {...detail('kelola-templat')} className="btn garis">Templat Surat</Link>
         </div>
       </header>
       <section className="knv-daftar" aria-label="Pengajuan konversi">

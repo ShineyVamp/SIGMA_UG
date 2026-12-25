@@ -8,6 +8,7 @@ import { api } from '../api';
 import { supabase } from '../supabase';
 import Dialog from '../components/Dialog.jsx';
 import Badge from '../components/Badge.jsx';
+import { NomorTelepon, StatusEmail } from '../components/Kontak.jsx';
 import UbahPassword from '../components/UbahPassword.jsx';
 import { beritahu } from '../components/Pemberitahuan.jsx';
 import './profile.css';
@@ -107,9 +108,7 @@ function DataDiri({ me, simpan, proses, onBatal }) {
               <p id="aturan-alamat">Alamat ini akan dicetak pada surat rekomendasi.</p>
             </div>
             <div className="grid-form">
-              <label>Nomor telepon
-                <input name="no_telepon" type="tel" autoComplete="tel" required pattern="08[0-9]{8,11}" title="10–13 digit, diawali 08" value={form.no_telepon} onChange={ubah('no_telepon')} />
-              </label>
+              <NomorTelepon autoComplete="tel" value={form.no_telepon} onChange={ubah('no_telepon')} />
               <label className="penuh">Alamat
                 <textarea name="alamat" required rows={3} minLength={10} maxLength={200} aria-describedby="aturan-alamat" title={PESAN_ALAMAT} placeholder="Jalan, nomor, RT/RW, kelurahan, kecamatan, kota" value={form.alamat ?? ''} onChange={ubah('alamat')} />
               </label>
@@ -207,8 +206,8 @@ function Ringkasan({ me, onEdit }) {
           <h2>{me.nama}</h2>
           <p>Mahasiswa · NPM {me.npm}</p>
           <div className="profil-lencana">
-            <span className={`badge ${me.status_aktif ? 'hijau' : 'abu'}`}>{me.status_aktif ? 'Akun aktif' : 'Tidak aktif'}</span>
-            <Badge nilai={me.status_verifikasi} />
+            <span className={`badge ${me.status_aktif ? 'hijau' : 'abu'}`}>{me.status_aktif ? 'Mahasiswa aktif' : 'Mahasiswa tidak aktif'}</span>
+            <span>Data diri <Badge nilai={me.status_verifikasi} /></span>
           </div>
         </div>
         <button type="button" className="btn isi" onClick={onEdit}>Edit profil</button>
@@ -226,13 +225,13 @@ function Ringkasan({ me, onEdit }) {
   );
 }
 
-function Akun({ email }) {
+function Akun({ email, terverifikasi }) {
   const [buka, setBuka] = useState(false);
   return (
     <section className="kartu masuk profil-akun">
       <div>
         <h2>Pengaturan akun</h2>
-        <p className="isi">{email} <span className="badge hijau">Terverifikasi</span></p>
+        <p className="isi">{email} <StatusEmail terverifikasi={terverifikasi} /></p>
       </div>
       <button type="button" className="btn garis" onClick={() => setBuka(true)}>Ubah kata sandi</button>
       {buka && <UbahPassword onTutup={() => setBuka(false)} />}
@@ -284,7 +283,7 @@ export default function Profile() {
         <DataDiri me={me} simpan={simpan} proses={proses} onBatal={ubah ? () => setUbah(false) : undefined} />
       )}
       {me.terdaftar && <Riwayat me={me} simpan={simpan} proses={proses} />}
-      {me.terdaftar && <Akun email={me.email} />}
+      {me.terdaftar && <Akun email={me.email} terverifikasi={me.email_terverifikasi} />}
       {me.terdaftar && <button type="button" className="aksi-kecil" onClick={() => window.dispatchEvent(new Event('sigma-tur'))}>Lihat panduan penggunaan lagi</button>}
     </div>
   );

@@ -18,7 +18,7 @@ const menu = [
     ['/admin/penugasan', 'Penugasan Dosen', 'penugasan'],
     ['/admin/monitoring', 'Monitoring Magang', 'monitoring'],
   ] },
-  { judul: 'Pengaturan', tautan: [
+  { judul: 'Pengaturan prodi', tautan: [
     ['/admin/akun', 'Manajemen Akun', 'akun', '/admin/mahasiswa/:id'],
     ['/admin/mata-kuliah', 'Mata Kuliah', 'matkul'],
     ['/admin/kategori-perusahaan', 'Kategori Perusahaan', 'perusahaan'],

@@ -14,7 +14,18 @@ export function useFilterDaftar(awal) {
 
 const posisi = new Map();
 
-export function useDetailDaftar(data) {
+// Pulihkan draf sekali saat kembali dari pengaturan, tanpa menyimpan isinya di URL.
+export function useDrafDaftar() {
+  const { key, state } = useLocation();
+  const posisiAwal = posisi.get(key) ?? posisi.get(state?.asal);
+  const draf = useRef(posisiAwal?.draf);
+  useLayoutEffect(() => {
+    if (posisiAwal) delete posisiAwal.draf;
+  }, [posisiAwal]);
+  return draf.current;
+}
+
+export function useDetailDaftar(data, simpanDraf) {
   const { key, pathname, search, state } = useLocation();
   const pulihkan = useRef(posisi.get(key) ?? posisi.get(state?.asal));
 
@@ -43,7 +54,7 @@ export function useDetailDaftar(data) {
     state: { daftar: { key, pathname, search, filter: state?.filter, induk: state?.daftar } },
     onClick(event) {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
-      posisi.set(key, { id, pengganti, y: window.scrollY });
+      posisi.set(key, { id, pengganti, y: window.scrollY, draf: simpanDraf?.() });
       if (posisi.size > 30) posisi.delete(posisi.keys().next().value);
     },
   });

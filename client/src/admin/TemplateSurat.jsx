@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { api, useApi } from '../api';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 import Dialog from '../components/Dialog.jsx';
 import UnduhBerkas from '../components/UnduhBerkas.jsx';
 import { GagalMuat, useTindakan } from './Tindakan.jsx';
+import { KembaliPengaturan } from './Pengaturan.jsx';
 import ContohSurat from './ContohSurat.jsx';
 import './templat.css';
 
@@ -22,6 +23,7 @@ function masalahIsi({ isi_template: isi, jenis_surat: jenis }) {
 }
 
 export default function TemplateSurat() {
+  const { state } = useLocation();
   const [params, setParams] = useSearchParams();
   const filter = Object.hasOwn(JENIS, params.get('jenis')) ? params.get('jenis') : 'semua';
   const daftar = useApi('/admin/template-surat');
@@ -123,7 +125,7 @@ export default function TemplateSurat() {
 
   return (
     <div className="halaman admin-lebar kerja-admin">
-      <Link to="/admin/profil" className="kembali">← Kembali ke Profil</Link>
+      <KembaliPengaturan />
       <header className="admin-baris">
         <div>
           <h1>Templat Surat</h1>
@@ -135,7 +137,7 @@ export default function TemplateSurat() {
         <div className="tab-garis" role="group" aria-label="Filter daftar templat">
           {Object.entries({ semua: 'Semua', ...JENIS }).map(([jenis, label]) => (
             <button key={jenis} type="button" aria-pressed={filter === jenis} className={filter === jenis ? 'aktif' : ''}
-              onClick={() => setParams(jenis === 'semua' ? {} : { jenis })}>{label}</button>
+              onClick={() => setParams(jenis === 'semua' ? {} : { jenis }, { state })}>{label}</button>
           ))}
         </div>
         {area === 'daftar' && umpanBalik}

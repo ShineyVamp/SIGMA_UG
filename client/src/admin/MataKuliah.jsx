@@ -1,99 +1,98 @@
-import Tabel from '../components/Tabel.jsx';
-import Muat from '../components/Muat.jsx';
-// PERAN: ADMIN PRODI — daftar mata kuliah yang bisa dipilih sebagai hasil konversi (FR-07; SDD tabel 12).
 import { useState } from 'react';
-import { api, useAksi, useApi } from '../api';
-import Dialog from '../components/Dialog.jsx';
+import { useLocation } from 'react-router-dom';
+import { useApi } from '../api';
+import Muat from '../components/Muat.jsx';
+import { DialogPengaturan, HapusData, KembaliPengaturan, useDataMaster } from './Pengaturan.jsx';
+import { GagalMuat } from './Tindakan.jsx';
 
-export default function MataKuliah() {
-  const [filterSemester, setFilterSemester] = useState('');
-  const { data, error, muat } = useApi(filterSemester ? `/admin/mata-kuliah?semester=${filterSemester}` : '/admin/mata-kuliah');
-  const [form, setForm] = useState({ kode_mk: '', nama_mk: '', sks: '3', semester: '' });
-  const [edit, setEdit] = useState(null); // baris yang sedang diedit: hanya kode dan semester yang berubah
-  const { sibuk, galat, jalan } = useAksi(muat);
-  const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+const path = '/admin/mata-kuliah';
+const semester = Array.from({ length: 8 }, (_, i) => <option key={i} value={i + 1}>Semester {i + 1}</option>);
+
+function FormKuliah({ awal, filter, simpan, tutup }) {
+  function kirim(isi) {
+    const { kode_mk, semester, nama_mk, sks } = Object.fromEntries(isi);
+    return simpan(awal ? { kode_mk, semester } : { kode_mk, semester, nama_mk, sks });
+  }
 
   return (
-    <div className="halaman" style={{ maxWidth: 860 }}>
-      <header className="masuk">
-        <h1 className="judul">Mata Kuliah</h1>
-        <p className="sub">Mata kuliah yang bisa dipilih saat menentukan hasil konversi SKS. Kode dan semester dapat diedit, SKS bersifat baku. Mata kuliah yang sudah dipakai tidak bisa dihapus.</p>
-      </header>
+    <DialogPengaturan judul={awal ? 'Edit mata kuliah' : 'Tambah mata kuliah'}
+      tombol={awal ? 'Simpan perubahan' : 'Tambah mata kuliah'} tutup={tutup} simpan={kirim}>
+      {awal && <p>Nama dan jumlah SKS sudah ditetapkan. Anda hanya dapat mengubah kode dan semester.</p>}
+      <label>Nama mata kuliah
+        <input name="nama_mk" required maxLength={70} defaultValue={awal?.nama_mk} readOnly={!!awal} />
+      </label>
+      <label>Kode mata kuliah
+        <input name="kode_mk" required pattern="[A-Za-z0-9\-]{3,15}" maxLength={15} defaultValue={awal?.kode_mk} aria-describedby="aturan-kode" />
+      </label>
+      <p id="aturan-kode" className="sub">Gunakan 3–15 karakter berupa huruf, angka atau tanda hubung.</p>
+      <div className="grid-form">
+        <label>Semester
+          <select name="semester" required defaultValue={awal?.semester ?? filter}>
+            <option disabled value="">Pilih semester</option>
+            {semester}
+          </select>
+        </label>
+        <label>SKS
+          <input name="sks" type="number" required min="1" max="6" defaultValue={awal?.sks ?? 3} readOnly={!!awal} />
+        </label>
+      </div>
+    </DialogPengaturan>
+  );
+}
 
-      <form className="kartu" onSubmit={(e) => { e.preventDefault(); jalan(async () => { await api('/admin/mata-kuliah', { method: 'POST', body: form }); setForm({ kode_mk: '', nama_mk: '', sks: '3', semester: '' }); }); }}>
-        <h2>Tambah mata kuliah</h2>
-        <div className="grid-form">
-          <label>Kode *<input required minLength={3} maxLength={15} placeholder="IT011243" value={form.kode_mk} onChange={ubah('kode_mk')} /></label>
-          <label>Nama *<input required maxLength={70} placeholder="Pemrograman Web" value={form.nama_mk} onChange={ubah('nama_mk')} /></label>
-          <label>SKS *<input type="number" required min="1" max="6" value={form.sks} onChange={ubah('sks')} /></label>
-          <label>Semester *
-            <select required value={form.semester} onChange={ubah('semester')}>
-              <option value="" disabled>Pilih semester</option>
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => <option key={s} value={s}>Semester {s}</option>)}
-            </select>
-          </label>
+export default function MataKuliah() {
+  const asal = useLocation().state?.semester;
+  const [filter, setFilter] = useState(asal ? String(asal) : '');
+  const daftar = useApi(filter ? `${path}?semester=${filter}` : path);
+  const { dialog, buka, tutup, simpan, hasil, gagal } = useDataMaster(path, daftar.muat);
+  const bedaSemester = hasil && hasil.aksi !== 'hapus' && filter && filter !== String(hasil.item.semester);
+
+  return (
+    <div className="halaman atur">
+      <KembaliPengaturan />
+      <header className="halaman-kepala">
+        <div>
+          <h1 className="judul">Mata Kuliah</h1>
+          <p className="sub">Mata kuliah yang sudah digunakan dalam konversi SKS tidak bisa dihapus.</p>
         </div>
-        {galat && <p className="pesan galat" role="alert" style={{ marginTop: 14 }}>{galat}</p>}
-        <div className="baris-aksi"><span /><button className="btn isi" type="submit" disabled={sibuk}>Tambah</button></div>
-      </form>
-
-      <section className="kartu">
-        <div className="kartu-kepala">
-          <h2>Daftar mata kuliah</h2>
-          <select aria-label="Filter semester" value={filterSemester} onChange={(e) => setFilterSemester(e.target.value)}>
-            <option value="">Semua Semester</option>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => <option key={s} value={s}>Semester {s}</option>)}
+        <button className="btn isi" onClick={() => buka('tambah')}>Tambah mata kuliah</button>
+      </header>
+      {hasil && (
+        <div className="banner-ok atur-antara" role="status">
+          <p>{hasil.item.kode_mk} · {hasil.item.nama_mk} (semester {hasil.item.semester ?? 'belum ditetapkan'})
+            {' '}berhasil {{ tambah: 'ditambahkan', edit: 'diperbarui', hapus: 'dihapus' }[hasil.aksi]}.</p>
+          {bedaSemester && <button className="btn garis" onClick={() => setFilter(String(hasil.item.semester))}>Tampilkan semester {hasil.item.semester}</button>}
+        </div>
+      )}
+      <section>
+        <div className="atur-antara">
+          <h2 aria-live="polite">{daftar.data ? `${daftar.data.length} mata kuliah` : 'Daftar mata kuliah'}</h2>
+          <select aria-label="Filter semester" value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="">Semua semester</option>
+            {semester}
           </select>
         </div>
-        {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
-          <p className="kosong">Belum ada mata kuliah.</p>
+        {daftar.error ? <GagalMuat judul="Daftar mata kuliah belum bisa dimuat." {...daftar} /> : !daftar.data ? <Muat /> : daftar.data.length === 0 ? (
+          <p className="kosong">Belum ada mata kuliah{filter && ` pada semester ${filter}`}.</p>
         ) : (
-          <Tabel>
-            <table>
-              <thead><tr><th>Kode</th><th>Nama</th><th>Semester</th><th>SKS</th><th><span className="sr">Aksi</span></th></tr></thead>
-              <tbody>
-                {data.map((m) => (
-                  <tr key={m.id}>
-                    <td>{m.kode_mk}</td><td>{m.nama_mk}</td><td>{m.semester ?? '–'}</td><td>{m.sks}</td>
-                    <td className="td-aksi">
-                      <button type="button" className="btn garis kecil" disabled={sibuk} onClick={() => setEdit({ ...m, semester: m.semester ?? '' })}>Edit</button>
-                      <button className="btn garis kecil" style={{ color: 'var(--red-fg)', borderColor: 'var(--red-fg)' }} disabled={sibuk} onClick={() => jalan(() => api(`/admin/mata-kuliah/${m.id}`, { method: 'DELETE' }))}>Hapus</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Tabel>
+          <ul className="atur-daftar">
+            {daftar.data.map((m) => (
+              <li className="atur-baris atur-mk" key={m.id}>
+                <div><strong>{m.nama_mk}</strong><p>{m.kode_mk}</p></div>
+                <span>Semester {m.semester ?? 'belum ditetapkan'} · {m.sks} SKS</span>
+                <div className="atur-aksi">
+                  <button className="btn garis" onClick={() => buka('edit', m)}>Edit<span className="sr"> {m.nama_mk}</span></button>
+                  <button className="btn garis bahaya" onClick={() => buka('hapus', m)}>Hapus<span className="sr"> {m.nama_mk}</span></button>
+                </div>
+                {gagal?.id === m.id && <p className="pesan galat atur-lebar">{gagal.pesan}</p>}
+              </li>
+            ))}
+          </ul>
         )}
       </section>
-
-      {edit && (
-        <Dialog judul="Edit Mata Kuliah" onTutup={() => setEdit(null)}>
-          <form
-            className="aksi-form"
-            style={{ marginTop: 0 }}
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (await jalan(() => api(`/admin/mata-kuliah/${edit.id}`, { method: 'PUT', body: { kode_mk: edit.kode_mk, semester: edit.semester } }), { judul: 'Mata kuliah diperbarui' })) setEdit(null);
-            }}
-          >
-            <label>Kode *<input required minLength={3} maxLength={15} value={edit.kode_mk} onChange={(e) => setEdit({ ...edit, kode_mk: e.target.value })} /></label>
-            <label>Semester *
-              <select required value={edit.semester} onChange={(e) => setEdit({ ...edit, semester: e.target.value })}>
-                <option value="" disabled>Pilih semester</option>
-                {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => <option key={s} value={s}>Semester {s}</option>)}
-              </select>
-            </label>
-            <label>Nama<input readOnly value={edit.nama_mk} /></label>
-            <label>SKS (terkunci)<input readOnly value={edit.sks} /></label>
-            <p className="catatan-kecil" style={{ marginTop: 0 }}>Nama dan SKS bersifat baku sehingga tidak bisa diubah. Hanya Kode dan Semester yang dapat diedit.</p>
-            <div className="dialog-aksi">
-              <button type="button" className="btn garis" onClick={() => setEdit(null)}>Batal</button>
-              <button type="submit" className="btn isi" disabled={sibuk}>Simpan</button>
-            </div>
-          </form>
-        </Dialog>
-      )}
+      {dialog && (dialog.aksi === 'hapus' ? (
+        <HapusData jenis="mata kuliah" nama={`${dialog.data.kode_mk} · ${dialog.data.nama_mk}`} hapus={simpan} tutup={tutup} />
+      ) : <FormKuliah awal={dialog.data} filter={filter} simpan={simpan} tutup={tutup} />)}
     </div>
   );
 }

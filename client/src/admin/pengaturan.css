@@ -1,0 +1,99 @@
+.halaman.atur {
+  container: pengaturan / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  font: 15px/1.5 var(--font-inter);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.atur :is(section, label, nav, form, fieldset, .dialog, .atur-baris > *, .atur-antara > *) { min-width: 0; }
+.atur h2 { font: 600 18px/1.4 var(--font-poppins); color: var(--violet-24); }
+.atur :is(.sub, label, .pesan) { font-size: 14px; line-height: 1.5; }
+.atur .sub { max-width: 72ch; color: var(--violet-39); }
+.atur .judul { margin-bottom: 6px; }
+.atur :is(.btn, .badge) { max-width: 100%; white-space: normal; }
+.atur .badge, .staf .badge { width: fit-content; }
+.atur :is([tabindex], input, button, select, a, summary) { scroll-margin-block: 96px 20px; }
+.atur .kembali, .kembali.kembali-pengaturan, .atur summary {
+  font: 600 14px/1.5 var(--font-inter);
+  color: var(--violet-33);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 44px;
+}
+.atur summary { width: fit-content; padding-block: 11px; max-width: 100%; }
+.atur summary:hover, .kembali-pengaturan:hover { text-decoration-thickness: 2px; }
+.atur :is(a, summary, [tabindex]):focus-visible { outline: 3px solid var(--fokus); outline-offset: 3px; }
+.atur-antara, .atur-aksi, .atur-status, .atur-centang { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.atur-antara { justify-content: space-between; gap: 12px 16px; }
+.atur-antara > select { width: auto; max-width: 100%; min-width: 186px; }
+.atur-antara > p { flex: 1 1 360px; }
+.atur-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 26%) auto;
+  gap: 12px 16px;
+  align-items: end;
+  margin: 0 0 24px;
+}
+.atur .tab-garis { margin-bottom: 20px; }
+.atur-kabar { display: grid; gap: 12px; }
+.atur-kabar:empty { display: none; }
+.atur-log { padding-bottom: 20px; border-bottom: 1px solid var(--grey-92); }
+.atur-log p { margin-top: 4px; }
+.atur-daftar { padding: 0; list-style: none; margin-top: 12px; }
+.atur-baris {
+  display: grid;
+  align-items: center;
+  gap: 8px 20px;
+  padding-block: 16px;
+  border-top: 1px solid var(--grey-92);
+}
+.atur-baris strong { color: var(--violet-24); }
+.atur-baris p { margin-top: 2px; }
+.atur-baris summary { padding-inline-end: 4px; }
+.atur-baris ul, .atur-form ul { padding-left: 20px; }
+.atur-aksi { justify-content: end; }
+.atur-aksi details { flex-basis: 100%; text-align: right; }
+.atur-aksi summary { margin-left: auto; }
+.atur-status { align-items: flex-start; flex-direction: column; font-size: 14px; }
+.atur-lebar { grid-column: 1 / -1; }
+.atur-mk { grid-template-columns: minmax(0, 1fr) minmax(205px, 30%) auto; }
+.atur-kategori { grid-template-columns: minmax(0, 1fr) 132px 318px; }
+.atur-akun { grid-template-columns: minmax(0, 1fr) minmax(178px, 22%) minmax(250px, 34%); }
+.atur-email { grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) 108px 146px; }
+.atur-email button { justify-self: end; }
+.atur-form, .atur-form fieldset { display: grid; gap: 16px; margin: 0; border: 0; padding: 0; }
+.atur-form fieldset { grid-template-columns: minmax(0, 1fr); }
+.atur-form fieldset > label + .sub { margin-top: -12px; }
+.atur-form .dialog-aksi { margin-top: 4px; }
+.atur-centang { flex-wrap: nowrap; min-height: 44px; }
+.atur-centang input { flex: none; }
+.atur .dialog { max-height: calc(100dvh - 48px); }
+.atur .dialog h2 { margin-bottom: 16px; }
+.atur .dialog .btn { min-height: 44px; }
+
+@container pengaturan (max-width: 52rem) {
+  .atur-akun, .atur-email, .atur-kategori { grid-template-columns: minmax(0, 1fr) minmax(175px, 34%); }
+  .atur-akun .atur-aksi, .atur-kategori .atur-aksi { grid-column: 1 / -1; justify-content: start; }
+  .atur-aksi details { flex-basis: auto; text-align: left; }
+  .atur-aksi details[open] { flex-basis: 100%; }
+  .atur-aksi summary { margin: 0; }
+  .atur-email > div:nth-child(2) { grid-column: 1 / -1; }
+  .atur-email .atur-status { flex-direction: row; align-items: center; }
+  .atur-kategori .badge { justify-self: end; }
+}
+@container pengaturan (max-width: 40rem) {
+  .atur-filter, .atur-baris { grid-template-columns: minmax(0, 1fr); }
+  .atur-filter .btn { justify-self: end; }
+  .atur-aksi { justify-content: start; }
+  .atur-email .atur-status, .atur-email button, .atur-kategori .badge {
+    grid-column: 1;
+    justify-self: start;
+  }
+  .atur-status { flex-direction: row; align-items: center; }
+  .atur-aksi details { flex-basis: 100%; }
+  .atur .halaman-kepala { gap: 16px; }
+  .atur .dialog { padding: 20px 16px; }
+  .atur-form .dialog-aksi { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

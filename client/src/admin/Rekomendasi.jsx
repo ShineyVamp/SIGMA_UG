@@ -65,8 +65,8 @@ export function DaftarRekomendasi() {
           <p className="sub">Periksa satu pengajuan atau pilih beberapa untuk divalidasi. Surat langsung terbit saat pengajuan disetujui.</p>
         </div>
         <div className="admin-aksi">
-          <Link to="/admin/kategori-perusahaan" className="btn garis kecil">Kategori Perusahaan</Link>
-          <Link to="/admin/template-surat?jenis=rekomendasi" className="btn garis kecil">Templat Surat</Link>
+          <Link to="/admin/kategori-perusahaan" {...detail('kelola-kategori')} className="btn garis kecil">Kategori Perusahaan</Link>
+          <Link to="/admin/template-surat?jenis=rekomendasi" {...detail('kelola-templat')} className="btn garis kecil">Templat Surat</Link>
         </div>
       </header>
       {hasil && <HasilMassal hasil={hasil} detail={detail} onTutup={() => { setHasil(null); pencarian.current.focus(); }} />}

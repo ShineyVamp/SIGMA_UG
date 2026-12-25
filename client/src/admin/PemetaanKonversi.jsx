@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, useApi } from '../api';
 import { tanggalPanjang } from '../format';
+import { useDetailDaftar, useDrafDaftar } from '../components/daftar';
 import Dialog from '../components/Dialog.jsx';
 import TautanBerkas from '../components/Berkas.jsx';
 import Muat from '../components/Muat.jsx';
@@ -25,10 +26,14 @@ export default function Pemetaan({ pengajuan: k }) {
 function Editor({ k, daftar }) {
   const navigate = useNavigate();
   const { state } = useLocation();
+  const kembali = useDrafDaftar();
+  const draf = kembali?.pengajuan === k.id ? kembali : null;
   const hasil = useRef(null);
   const mengirim = useRef(false);
-  const [baris, setBaris] = useState(k.matkul);
-  const [filter, setFilter] = useState('');
+  const [baris, setBaris] = useState(draf?.baris ?? k.matkul);
+  const [filter, setFilter] = useState(draf?.cari ?? '');
+  const detailDaftar = useDetailDaftar(daftar, () => ({ pengajuan: k.id, baris, cari: filter }));
+  const kelola = detailDaftar('kelola-matkul');
   const [dialog, setDialog] = useState(null);
   const [alasan, setAlasan] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -185,7 +190,12 @@ function Editor({ k, daftar }) {
         <section className="knv-panel knv-katalog" aria-labelledby="daftar-mk">
           <div className="knv-judul">
             <h2 id="daftar-mk" tabIndex={-1}>Mata kuliah semester {k.mahasiswa.semester}</h2>
-            <Link to="/admin/mata-kuliah">Kelola</Link>
+            {!terkunci && (
+              <Link to="/admin/mata-kuliah" {...kelola}
+                state={{ ...kelola.state, semester: k.mahasiswa.semester }}>
+                Kelola
+              </Link>
+            )}
           </div>
           {daftar.length ? (
             <input type="search" aria-label="Cari mata kuliah" placeholder="Cari kode atau nama mata kuliah" value={filter}
