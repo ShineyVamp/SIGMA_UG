@@ -1,6 +1,6 @@
 // Kerangka aplikasi bersama semua peran (sidebar + header). Tiap peran memberi menu dan identitasnya sendiri:
 // mahasiswa/MahasiswaShell.jsx, admin/AdminShell.jsx, dosen/DosenShell.jsx.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { logo } from '../assets';
 import { useFokusDialog } from './Dialog.jsx';
@@ -8,6 +8,7 @@ import IkonMenu from './IkonMenu.jsx';
 import { api } from '../api';
 import { keluar, useKeluarOtomatis } from '../auth/sesi';
 import StatusPeriode from './StatusPeriode.jsx';
+import Muat from './Muat.jsx';
 import Maskot from './Maskot.jsx';
 import './shell.css';
 
@@ -185,7 +186,9 @@ export default function Kerangka({ peran, menu, beranda, infoPeriode, nama, sub,
             <UserMenu nama={nama} sub={sub} profil={profil} avatar={avatar} />
           </div>
         </header>
-        <main className="main">{children}</main>
+        <main className="main">
+          <Suspense fallback={<Muat />}>{children}</Suspense>
+        </main>
       </div>
     </div>
   );

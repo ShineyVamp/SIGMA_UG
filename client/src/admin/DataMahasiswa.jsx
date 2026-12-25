@@ -1,7 +1,7 @@
 import { useKembaliDaftar } from '../components/daftar';
 import Muat from '../components/Muat.jsx';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, useApi } from '../api';
 import Dialog from '../components/Dialog.jsx';
 import { beritahu } from '../components/Pemberitahuan.jsx';
@@ -13,12 +13,14 @@ import { tanggalAngka } from '../format';
 const ya = (v) => (v ? 'Ya' : 'Tidak');
 
 export function DetailMahasiswa() {
-  const daftar = useKembaliDaftar('/admin/akun?tab=mahasiswa');
+  const asal = useLocation().state?.daftar?.pathname;
+  const dariSurat = /^\/admin\/rekomendasi\/\d+$/.test(asal);
+  const daftar = useKembaliDaftar(dariSurat ? asal : '/admin/akun?tab=mahasiswa');
   const { id } = useParams();
   const detail = useApi(`/admin/mahasiswa/${id}`);
   return (
     <div className="halaman admin-lebar kerja-admin admin-verifikasi">
-      <Link {...daftar} className="kembali">← Kembali ke Manajemen Akun</Link>
+      <Link {...daftar} className="kembali">← Kembali ke {dariSurat ? 'detail surat rekomendasi' : 'Manajemen Akun'}</Link>
       {detail.error ? <GagalMuat judul="Data mahasiswa gagal dimuat." {...detail} /> : !detail.data ? <Muat /> : (
         <VerifikasiMahasiswa key={id} id={id} m={detail.data} daftar={daftar} muat={detail.muat} />
       )}

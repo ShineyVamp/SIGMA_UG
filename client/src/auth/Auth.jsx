@@ -1,4 +1,5 @@
 import { beritahu } from '../components/Pemberitahuan.jsx';
+import { useFokusDialog } from '../components/Dialog.jsx';
 import Muat from '../components/Muat.jsx';
 import InputSandi from '../components/InputSandi.jsx';
 // HALAMAN MASUK, DAFTAR, LUPA KATA SANDI (publik). Dipakai semua peran: setelah masuk, peran dibaca server dari
@@ -75,15 +76,12 @@ const PERINGATAN_SESI = {
 
 function PeringatanSesi({ jenis, onTutup }) {
   const p = PERINGATAN_SESI[jenis];
-  useEffect(() => {
-    const tutup = (e) => e.key === 'Escape' && onTutup();
-    document.addEventListener('keydown', tutup);
-    return () => document.removeEventListener('keydown', tutup);
-  }, [onTutup]);
+  const { dialog, navigasi } = useFokusDialog({ aktif: Boolean(p), onTutup });
   if (!p) return null;
   return (
     <div className="dialog-latar" onMouseDown={(e) => e.target === e.currentTarget && onTutup()}>
-      <div className="dialog sesi-dialog" role="alertdialog" aria-modal="true" aria-labelledby="sesi-judul" aria-describedby="sesi-isi">
+      <div ref={dialog} tabIndex={-1} onKeyDown={navigasi} className="dialog sesi-dialog"
+        role="alertdialog" aria-modal="true" aria-labelledby="sesi-judul" aria-describedby="sesi-isi">
         <span className="sesi-ikon" aria-hidden="true">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>
         </span>
@@ -92,7 +90,7 @@ function PeringatanSesi({ jenis, onTutup }) {
         <ol className="sesi-langkah">{p.langkah.map((l) => <li key={l}>{l}</li>)}</ol>
         {p.catatan && <p className="catatan-kecil">{p.catatan}</p>}
         <div className="dialog-aksi" style={{ justifyContent: 'center' }}>
-          <button type="button" className="btn isi" autoFocus onClick={onTutup}>Mengerti</button>
+          <button type="button" className="btn isi" onClick={onTutup}>Mengerti</button>
         </div>
       </div>
     </div>

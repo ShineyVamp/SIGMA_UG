@@ -81,3 +81,7 @@ img { display: block; }
 .btn.kuning { background: var(--orange-62); color: var(--violet-24); }
 .btn.kuning:hover:not(:disabled) { background: #ffcb68; }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.rute-gagal { max-width: 34rem; padding: 32px 20px; margin-inline: auto; text-align: center; }
+#root > .rute-gagal { min-height: 100vh; display: grid; align-content: center; justify-items: center; }
+.rute-gagal .btn { margin-top: 20px; }

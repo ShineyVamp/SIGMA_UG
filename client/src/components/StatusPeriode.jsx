@@ -1,7 +1,13 @@
-import { useApi } from '../api';
+import { useData } from '../useData';
+
+async function ambilPeriode(path, { signal }) {
+  const res = await fetch(path, { signal });
+  if (!res.ok) throw new Error('Periode gagal dimuat');
+  return res.json();
+}
 
 export function usePeriode() {
-  const { data, memuat, error, muat } = useApi('/publik/periode');
+  const { data, memuat, error, muat } = useData('/api/publik/periode', ambilPeriode);
   const gagal = Boolean(error || (!memuat && typeof data?.tersedia !== 'boolean'));
   const pesan = memuat ? 'Memuat periode…' : gagal ? 'Periode gagal dimuat' : '';
   return { data, memuat, gagal, pesan, muat };

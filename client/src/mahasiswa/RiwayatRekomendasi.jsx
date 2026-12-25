@@ -8,6 +8,8 @@ import Tabs from '../components/Tabs.jsx';
 import Timeline from '../components/Timeline.jsx';
 import { rentang, tanggalAngka } from '../format';
 import { jadwalMagang, SURAT, RIWAYAT, tanggalStatus } from './surat';
+import './mahasiswa.css';
+import './surat.css';
 
 const LANGKAH = [
   { judul: 'Pengajuan dikirim', kunci: 'diajukan' },

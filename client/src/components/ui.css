@@ -1,10 +1,20 @@
-/* Komponen bersama (halaman mahasiswa, nanti admin dan dosen). Token warna ada di index.css. */
+/* Komponen bersama untuk semua peran. */
 
 .halaman { display: grid; gap: 22px; width: 100%; max-width: 1100px; margin-inline: auto; align-content: start; }
+.halaman > * { min-width: 0; }
 .halaman-kepala { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
 .halaman-kepala > div:first-child { flex: 1 1 420px; }
 .kembali { display: inline-flex; align-items: center; gap: 6px; width: fit-content; font-size: 13px; color: var(--blue-42); }
 .kembali:hover { color: var(--blue-36); }
+
+.status-periode {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px;
+  font: 600 13px/1.4 var(--font-inter); color: var(--violet-33); background: var(--grey-94);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .status-periode { font-size: 12px; padding: 5px 8px; }
+}
 
 .tabs, .tab-garis { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--grey-92); }
 .tab-garis { margin-bottom: 16px; }
@@ -78,6 +88,9 @@ input[type='checkbox'], input[type='radio'] { width: 16px; height: 16px; accent-
 .pesan { font-family: var(--font-inter); font-size: 13px; }
 .pesan.ok { color: var(--green-fg); }
 .pesan.galat { color: var(--red-fg); }
+.aksi-form { display: grid; gap: 10px; margin-top: 14px; }
+.btn.bahaya, .btn.garis.bahaya { color: var(--red-fg); border-color: var(--red-fg); background: #fff; }
+.btn.bahaya:hover, .btn.garis.bahaya:hover { background: var(--red-bg); }
 .btn.kecil { min-height: 38px; padding: 6px 14px; }
 @media (max-width: 600px) { .btn.kecil { min-height: 44px; } }
 
@@ -145,6 +158,8 @@ input[type='checkbox'], input[type='radio'] { width: 16px; height: 16px; accent-
 .tl-sub { margin-top: 2px; font-family: var(--font-inter); font-size: 12px; color: var(--violet-39); }
 
 /* Tabel */
+.tabel-wrap td.td-aksi { flex-wrap: wrap; }
+.tabel-wrap .badge { white-space: nowrap; }
 .tabel-wrap { position: relative; overflow-x: auto; max-width: 100%; container: tabel / inline-size; }
 .petunjuk-tabel { position: sticky; left: 0; padding: 8px 0; color: var(--blue-42); font-size: 13px; }
 

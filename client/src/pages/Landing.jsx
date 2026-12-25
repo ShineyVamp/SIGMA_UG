@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { icon, logo } from '../assets';
 import Maskot from '../components/Maskot.jsx';
@@ -117,7 +117,7 @@ function Header() {
   const header = useRef(null);
   const tombolMenu = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const bagian = navigasi.map(([id]) => document.getElementById(id));
     function perbarui() {
       const batas = Math.max(header.current.offsetHeight + 24, window.innerHeight / 4);
@@ -379,7 +379,7 @@ function Tahapan() {
   const jalur = useRef(null);
   const alur = useSaatTerlihat();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const perbarui = () => gambarJalur(daftar.current, jalur.current);
     perbarui();
     if (!('ResizeObserver' in window)) {

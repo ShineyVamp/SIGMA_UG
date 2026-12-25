@@ -22,7 +22,8 @@ export default function MaskotHero() {
 
   useEffect(() => {
     if (!('IntersectionObserver' in window)) return;
-    const hero = panggung.current.closest('.hero');
+    const panorama = panggung.current;
+    const hero = panorama.closest('.hero');
     const header = hero.closest('.lp').querySelector('.lp-header');
     const kurangiGerak = window.matchMedia('(prefers-reduced-motion: reduce)');
     let terlihat = false;
@@ -82,6 +83,11 @@ export default function MaskotHero() {
     return () => {
       hentikan();
       observer.disconnect();
+      // Hentikan unduhan panorama yang masih berjalan setelah pengguna meninggalkan beranda.
+      if (!panorama.isConnected) {
+        for (const sumber of panorama.querySelectorAll('source')) sumber.removeAttribute('srcset');
+        for (const foto of panorama.querySelectorAll('img')) foto.removeAttribute('src');
+      }
       ukuran?.disconnect();
       kurangiGerak.removeEventListener('change', perbarui);
     };

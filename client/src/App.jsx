@@ -1,36 +1,87 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { createRoutesFromElements, matchRoutes, Navigate, Route, useLocation, useRoutes } from 'react-router-dom';
 import { tujuanInternal } from './auth/tujuan';
+import Muat from './components/Muat.jsx';
 import Pemberitahuan from './components/Pemberitahuan.jsx';
-import Landing from './pages/Landing.jsx';
-import { ArahPeran, AturUlangPassword, Daftar, LupaPassword, Masuk } from './auth/Auth.jsx';
-import MahasiswaShell from './mahasiswa/MahasiswaShell.jsx';
-import Dashboard from './mahasiswa/Dashboard.jsx';
-import Profile from './mahasiswa/Profile.jsx';
-import { AjukanRekomendasi } from './mahasiswa/SuratRekomendasi.jsx';
-import { DetailRekomendasi, RiwayatRekomendasi } from './mahasiswa/RiwayatRekomendasi.jsx';
-import KonversiSks, { AjukanKonversi, DetailKonversi, LaporMandiri, RiwayatKonversi } from './mahasiswa/KonversiSks.jsx';
-import DokumenMagang from './mahasiswa/DokumenMagang.jsx';
-import RiwayatMagang from './mahasiswa/RiwayatMagang.jsx';
-import AdminShell from './admin/AdminShell.jsx';
-import DashboardAdmin from './admin/Dashboard.jsx';
-import { DaftarRekomendasi, DetailRekomendasiAdmin } from './admin/Rekomendasi.jsx';
-import { DaftarKonversi, DetailKonversiAdmin, PemetaanKonversi } from './admin/Konversi.jsx';
-import { DaftarPenugasan, DetailPenugasan } from './admin/Penugasan.jsx';
-import { DetailMahasiswa } from './admin/DataMahasiswa.jsx';
-import { DaftarPeriode, DetailPeriode, FormPeriode } from './admin/Periode.jsx';
-import { DaftarMonitoring, DetailMonitoring } from './admin/Monitoring.jsx';
-import Akun from './admin/Akun.jsx';
-import MataKuliah from './admin/MataKuliah.jsx';
-import NotifikasiEmail from './admin/NotifikasiEmail.jsx';
-import ProfilAdmin from './admin/Profil.jsx';
-import KategoriPerusahaan from './admin/KategoriPerusahaan.jsx';
-import TemplateSurat from './admin/TemplateSurat.jsx';
-import DosenShell from './dosen/DosenShell.jsx';
-import { DashboardDosen, DaftarBimbingan, DetailBimbingan } from './dosen/Bimbingan.jsx';
-import DetailDokumen from './dosen/DetailDokumen.jsx';
-import { DaftarMonitoring as MonitoringDosen, RiwayatMonitoring } from './dosen/Monitoring.jsx';
-import ProfilDosen from './dosen/Profil.jsx';
+
+function GagalMemuat() {
+  return (
+    <section className="rute-gagal" role="alert">
+      <h1 className="judul">Halaman belum bisa dibuka</h1>
+      <p className="sub">Periksa koneksi Anda, lalu coba lagi.</p>
+      <button type="button" className="btn isi" onClick={() => window.location.reload()}>Muat ulang halaman</button>
+    </section>
+  );
+}
+
+function halaman(muat, nama = 'default') {
+  return lazy(() => muat().then(
+    modul => ({ default: modul[nama] }),
+    () => ({ default: GagalMemuat }),
+  ));
+}
+
+const Landing = halaman(() => import('./pages/Landing.jsx'));
+const akun = () => import('./auth/Auth.jsx');
+const Masuk = halaman(akun, 'Masuk');
+const Daftar = halaman(akun, 'Daftar');
+const LupaPassword = halaman(akun, 'LupaPassword');
+const AturUlangPassword = halaman(akun, 'AturUlangPassword');
+const ArahPeran = halaman(akun, 'ArahPeran');
+
+const MahasiswaShell = halaman(() => import('./mahasiswa/MahasiswaShell.jsx'));
+const Dashboard = halaman(() => import('./mahasiswa/Dashboard.jsx'));
+const Profile = halaman(() => import('./mahasiswa/Profile.jsx'));
+const AjukanRekomendasi = halaman(() => import('./mahasiswa/SuratRekomendasi.jsx'), 'AjukanRekomendasi');
+const riwayatSurat = () => import('./mahasiswa/RiwayatRekomendasi.jsx');
+const RiwayatRekomendasi = halaman(riwayatSurat, 'RiwayatRekomendasi');
+const DetailRekomendasi = halaman(riwayatSurat, 'DetailRekomendasi');
+const konversi = () => import('./mahasiswa/KonversiSks.jsx');
+const KonversiSks = halaman(konversi);
+const AjukanKonversi = halaman(konversi, 'AjukanKonversi');
+const DetailKonversi = halaman(konversi, 'DetailKonversi');
+const LaporMandiri = halaman(konversi, 'LaporMandiri');
+const RiwayatKonversi = halaman(konversi, 'RiwayatKonversi');
+const DokumenMagang = halaman(() => import('./mahasiswa/DokumenMagang.jsx'));
+const RiwayatMagang = halaman(() => import('./mahasiswa/RiwayatMagang.jsx'));
+
+const AdminShell = halaman(() => import('./admin/AdminShell.jsx'));
+const DashboardAdmin = halaman(() => import('./admin/Dashboard.jsx'));
+const rekomendasi = () => import('./admin/Rekomendasi.jsx');
+const DaftarRekomendasi = halaman(rekomendasi, 'DaftarRekomendasi');
+const DetailRekomendasiAdmin = halaman(rekomendasi, 'DetailRekomendasiAdmin');
+const konversiAdmin = () => import('./admin/Konversi.jsx');
+const DaftarKonversi = halaman(konversiAdmin, 'DaftarKonversi');
+const DetailKonversiAdmin = halaman(konversiAdmin, 'DetailKonversiAdmin');
+const PemetaanKonversi = halaman(konversiAdmin, 'PemetaanKonversi');
+const penugasan = () => import('./admin/Penugasan.jsx');
+const DaftarPenugasan = halaman(penugasan, 'DaftarPenugasan');
+const DetailPenugasan = halaman(penugasan, 'DetailPenugasan');
+const DetailMahasiswa = halaman(() => import('./admin/DataMahasiswa.jsx'), 'DetailMahasiswa');
+const periode = () => import('./admin/Periode.jsx');
+const DaftarPeriode = halaman(periode, 'DaftarPeriode');
+const DetailPeriode = halaman(periode, 'DetailPeriode');
+const FormPeriode = halaman(periode, 'FormPeriode');
+const monitoring = () => import('./admin/Monitoring.jsx');
+const DaftarMonitoring = halaman(monitoring, 'DaftarMonitoring');
+const DetailMonitoring = halaman(monitoring, 'DetailMonitoring');
+const Akun = halaman(() => import('./admin/Akun.jsx'));
+const MataKuliah = halaman(() => import('./admin/MataKuliah.jsx'));
+const NotifikasiEmail = halaman(() => import('./admin/NotifikasiEmail.jsx'));
+const ProfilAdmin = halaman(() => import('./admin/Profil.jsx'));
+const KategoriPerusahaan = halaman(() => import('./admin/KategoriPerusahaan.jsx'));
+const TemplateSurat = halaman(() => import('./admin/TemplateSurat.jsx'));
+
+const DosenShell = halaman(() => import('./dosen/DosenShell.jsx'));
+const bimbingan = () => import('./dosen/Bimbingan.jsx');
+const DashboardDosen = halaman(bimbingan, 'DashboardDosen');
+const DaftarBimbingan = halaman(bimbingan, 'DaftarBimbingan');
+const DetailBimbingan = halaman(bimbingan, 'DetailBimbingan');
+const DetailDokumen = halaman(() => import('./dosen/DetailDokumen.jsx'));
+const monitoringDosen = () => import('./dosen/Monitoring.jsx');
+const MonitoringDosen = halaman(monitoringDosen, 'DaftarMonitoring');
+const RiwayatMonitoring = halaman(monitoringDosen, 'RiwayatMonitoring');
+const ProfilDosen = halaman(() => import('./dosen/Profil.jsx'));
 
 const rute = createRoutesFromElements(
   <>
@@ -99,10 +150,16 @@ function tujuanPeran(dari, peran) {
 
 export default function App() {
   const lokasi = useLocation();
-  const halaman = useRoutes(rute);
-  const judul = matchRoutes(rute, lokasi).map(({ route }) => route.handle).filter(Boolean).reverse().join(' · ');
+  const isi = useRoutes(rute);
+  const cocok = matchRoutes(rute, lokasi);
+  const judul = cocok.map(({ route }) => route.handle).filter(Boolean).reverse().join(' · ');
   useEffect(() => {
     document.title = judul ? `${judul} · SIGMA UG` : 'SIGMA UG';
   }, [judul]);
-  return <><Pemberitahuan />{halaman}</>;
+  return (
+    <>
+      <Pemberitahuan />
+      <Suspense key={cocok[0].route.id} fallback={<Muat penuh />}>{isi}</Suspense>
+    </>
+  );
 }

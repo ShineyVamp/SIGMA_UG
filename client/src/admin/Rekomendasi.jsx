@@ -291,6 +291,7 @@ export function DetailRekomendasiAdmin() {
 }
 
 function Pemeriksaan({ p, muat }) {
+  const bukaDataDiri = useDetailDaftar(p);
   const [catatan, setCatatan] = useState({ perbaikan: '', tolak: '' });
   const [mode, setMode] = useState(null);
   const [konfirmasi, setKonfirmasi] = useState(false);
@@ -353,7 +354,7 @@ function Pemeriksaan({ p, muat }) {
             </dl>
             <div className="baris-kecil">
               <Badge nilai={m.status_verifikasi} />
-              <Link to={`/admin/mahasiswa/${m.id}`} className="btn keras kecil">{terverifikasi ? 'Lihat data diri' : 'Verifikasi data diri'}</Link>
+              <Link {...bukaDataDiri('data-diri-mahasiswa')} to={`/admin/mahasiswa/${m.id}`} className="btn keras kecil">{terverifikasi ? 'Lihat data diri' : 'Verifikasi data diri'}</Link>
             </div>
           </section>
 

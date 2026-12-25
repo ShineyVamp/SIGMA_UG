@@ -13,8 +13,8 @@ import { rentang, sisaHari, tanggalAngka, tanggalPanjang } from '../format';
 import './mahasiswa.css';
 
 const dasar = '/mahasiswa/dokumen-magang';
-const TAB = [
-  ['/dokumen-magang', 'Ringkasan', true],
+const tabDokumen = (tab) => [
+  [tab === 'ringkasan' ? '/dokumen-magang/ringkasan' : '/dokumen-magang', 'Ringkasan', true],
   ['/dokumen-magang/logbook', 'Logbook'],
   ['/dokumen-magang/laporan-akhir', 'Laporan Akhir'],
   ['/dokumen-magang/dokumen-mitra', 'Dokumen Mitra'],
@@ -179,7 +179,7 @@ function Gambaran({ data, monitoring }) {
 }
 
 export default function DokumenMagang() {
-  const { tab = 'ringkasan' } = useParams();
+  const { tab } = useParams();
   const { data, error, muat } = useApi(dasar);
   return (
     <div className="halaman dok">
@@ -190,7 +190,7 @@ export default function DokumenMagang() {
         </div>
         <TautanBerkas className="btn garis" path={`${dasar}/pedoman`}>Baca atau unduh pedoman magang SI</TautanBerkas>
       </header>
-      <Tabs items={TAB} />
+      <Tabs items={tabDokumen(tab)} />
       {error ? <GagalDokumen muat={muat}>Dokumen belum bisa dimuat. {error.message}</GagalDokumen> : !data ? <Muat /> : !data.ada_magang ? (
         <section className="dok-blok">
           <h2>Belum ada magang yang berjalan</h2>
@@ -211,7 +211,7 @@ export default function DokumenMagang() {
                 <BlokDokumen data={data} jenis="sertifikat" muat={muat}><p>Unggah sertifikat magang dari perusahaan.</p></BlokDokumen>
               </>
             ),
-          }[tab] ?? <p>Halaman dokumen tidak ditemukan.</p>}
+          }[tab ?? 'ringkasan'] ?? <p>Halaman dokumen tidak ditemukan.</p>}
         </>
       )}
     </div>

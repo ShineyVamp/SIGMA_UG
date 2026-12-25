@@ -166,8 +166,14 @@ export function DetailMonitoring() {
     tujuan.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [k, hash]);
 
-  if (error) return <GagalDokumen muat={muat}>{error.message}</GagalDokumen>;
-  if (!k) return <Muat />;
+  const kembali = <Link {...daftar} className="kembali">Kembali ke monitoring magang</Link>;
+  if (error || !k) return (
+    <div className="halaman dok admin-lebar">
+      {kembali}
+      <h1 className="judul">Detail Monitoring Magang</h1>
+      {error ? <GagalDokumen muat={muat}>{error.message}</GagalDokumen> : <Muat />}
+    </div>
+  );
   const m = k.mahasiswa;
   const total = k.matkul.reduce((t, x) => t + x.sks_diakui, 0);
   const wajib = k.dokumen.filter((d) => d.wajib);
@@ -177,7 +183,7 @@ export function DetailMonitoring() {
 
   return (
     <div className="halaman dok admin-lebar">
-      <Link {...daftar} className="kembali">Kembali ke monitoring magang</Link>
+      {kembali}
       <header>
         <h1 className="judul">Detail Monitoring Magang</h1>
         <p className="sub">{m.nama} · {m.npm} · {k.nama_perusahaan}</p>

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import './dialog.css';
 
 function kontrolDialog(panel) {
   return [...panel.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]

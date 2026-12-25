@@ -151,7 +151,7 @@ export default function RiwayatMagang() {
                           <tr key={mk.kode_mk}>
                             <td>{mk.kode_mk}</td>
                             <td>{mk.nama_mk}</td>
-                            <td>{mk.semester ?? item.semester ?? '–'}</td>
+                            <td>{mk.semester ?? 'Belum tersedia'}</td>
                             <td>{mk.sks_diakui} SKS</td>
                           </tr>
                         ))}

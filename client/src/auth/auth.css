@@ -68,7 +68,7 @@
   .auth-kartu h1 { margin-bottom: 20px; }
   .auth-form { gap: 16px; }
 }
-.sesi-dialog { text-align: center; }
+.sesi-dialog { max-width: 460px; text-align: center; }
 .sesi-ikon { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%; background: var(--yellow-bg); color: var(--yellow-fg); }
 .sesi-dialog h2 { font-size: 19px; }
 .sesi-dialog .isi { margin: 0 0 14px; line-height: 1.55; }
