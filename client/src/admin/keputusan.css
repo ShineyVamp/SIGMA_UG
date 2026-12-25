@@ -89,3 +89,15 @@
 .kerja-admin .aksi-keputusan > .btn[aria-expanded="true"] { background: #f4effc; border-color: currentColor; }
 .admin-kutip { margin-top: 12px; padding: 12px 16px; background: #f7f5fa; border-inline-start: 3px solid var(--violet-45); white-space: pre-wrap; }
 .rek-ttd { max-height: 76px; max-width: 100%; }
+
+.halaman.kerja-admin.admin-verifikasi { max-width: 900px; }
+.admin-verifikasi .kv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 0; }
+.admin-verifikasi .kv dt { font-size: 13px; }
+.admin-verifikasi .kartu > .isi { line-height: 1.55; margin-top: 8px; }
+.verifikasi-khusus { border-top: 1px solid var(--grey-92); color: var(--violet-39); }
+.verifikasi-khusus summary { cursor: pointer; font-weight: 600; padding-block: 15px; }
+.verifikasi-khusus p { max-width: 78ch; margin-bottom: 12px; }
+@media (max-width: 540px) {
+  .admin-verifikasi .kv-grid { grid-template-columns: 1fr 1fr; }
+  .admin-verifikasi .admin-aksi button { width: 100%; }
+}

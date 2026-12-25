@@ -1,10 +1,11 @@
 import { useKembaliDaftar } from '../components/daftar';
 import Muat from '../components/Muat.jsx';
-// PERAN: ADMIN PRODI — verifikasi data diri mahasiswa (FR-16; UI-12). Daftar mahasiswa ada di Manajemen Akun, tab Mahasiswa (admin/Akun.jsx). Sistem belum terhubung ke StudentSite, jadi admin mencocokkan
-// data yang diisi mahasiswa dengan data akademik resmi sebelum pengajuannya bisa divalidasi.
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, useAksi, useApi } from '../api';
+import { api, useApi } from '../api';
+import Dialog from '../components/Dialog.jsx';
+import { beritahu } from '../components/Pemberitahuan.jsx';
+import { GagalMuat, Identitas, useTindakan } from './Tindakan.jsx';
 import Badge from '../components/Badge.jsx';
 import TautanBerkas from '../components/Berkas.jsx';
 import { tanggalAngka } from '../format';
@@ -14,29 +15,61 @@ const ya = (v) => (v ? 'Ya' : 'Tidak');
 export function DetailMahasiswa() {
   const daftar = useKembaliDaftar('/admin/akun?tab=mahasiswa');
   const { id } = useParams();
-  const { data: m, error, muat } = useApi(`/admin/mahasiswa/${id}`);
+  const detail = useApi(`/admin/mahasiswa/${id}`);
+  return (
+    <div className="halaman admin-lebar kerja-admin admin-verifikasi">
+      <Link {...daftar} className="kembali">← Kembali ke Manajemen Akun</Link>
+      {detail.error ? <GagalMuat judul="Data mahasiswa gagal dimuat." {...detail} /> : !detail.data ? <Muat /> : (
+        <VerifikasiMahasiswa key={id} id={id} m={detail.data} daftar={daftar} muat={detail.muat} />
+      )}
+    </div>
+  );
+}
+
+function VerifikasiMahasiswa({ id, m, daftar, muat }) {
   const [catatan, setCatatan] = useState('');
   const [yakinLepas, setYakinLepas] = useState(false);
   const navigate = useNavigate();
-  const { sibuk, galat, jalan } = useAksi(muat);
-  const verifikasi = (status) => jalan(() => api(`/admin/mahasiswa/${id}/verifikasi`, { method: 'PUT', body: { status, catatan } }),
-    status === 'terverifikasi' ? { judul: 'Data diri terverifikasi', teks: 'Pengajuan mahasiswa kini bisa divalidasi.' } : { jenis: 'info', judul: 'Ditandai tidak sesuai', teks: 'Catatan dikirim agar mahasiswa memperbaiki data diri.' });
+  const { aktif, sibuk, galat, jalankan, hapusGalat } = useTindakan();
+  const panjang = catatan.trim().length;
 
-  if (error) return <p className="sub" role="alert">{error.message}</p>;
-  if (!m) return <Muat />;
+  function verifikasi(status) {
+    const sesuai = status === 'terverifikasi';
+    if (!sesuai && panjang < 5) return;
+    jalankan(status, async () => {
+      const body = { status, catatan: sesuai ? '' : catatan.trim() };
+      await api(`/admin/mahasiswa/${id}/verifikasi`, { method: 'PUT', body });
+      setCatatan('');
+      beritahu(sesuai
+        ? { judul: 'Data diri terverifikasi', teks: 'Pengajuan mahasiswa kini bisa divalidasi.' }
+        : { jenis: 'info', judul: 'Ditandai tidak sesuai', teks: 'Catatan dikirim agar mahasiswa memperbaiki data diri.' });
+      await muat();
+    });
+  }
+
+  function lepasNpm() {
+    jalankan('lepas', async () => {
+      await api(`/admin/mahasiswa/${id}/lepas-npm`, { method: 'POST' });
+      navigate(daftar.to, { state: daftar.state, replace: true });
+      beritahu({ judul: 'NPM dilepas', teks: 'Akun dinonaktifkan dan data diri dihapus. Pemilik NPM dapat mendaftar ulang.' });
+    });
+  }
+
+  function tutup() {
+    hapusGalat();
+    setYakinLepas(false);
+  }
 
   return (
-    <div className="halaman" style={{ maxWidth: 860 }}>
-      <Link {...daftar} className="kembali">← Kembali ke Manajemen Akun</Link>
-      <header className="masuk">
-        <h1 className="judul">{m.nama}</h1>
-        <p className="sub">{m.npm} · {m.email}</p>
+    <>
+      <header>
+        <h1>{m.nama}</h1>
+        <p className="sub">NPM {m.npm} · {m.email}</p>
       </header>
-      {galat && <p className="banner-galat" role="alert">{galat}</p>}
 
       <section className="kartu">
         <div className="kartu-kepala"><h2>Data diri</h2><Badge nilai={m.status_verifikasi} /></div>
-        {m.catatan_verifikasi && <p className="banner-peringatan" style={{ margin: '12px 0' }}>Catatan sebelumnya: {m.catatan_verifikasi}</p>}
+        {m.catatan_verifikasi && <p className="banner-peringatan" style={{ margin: '12px 0' }}>Catatan sebelumnya · {m.catatan_verifikasi}</p>}
         <dl className="kv-grid" style={{ marginTop: 12 }}>
           <div className="kv"><dt>IPK</dt><dd>{m.ipk != null ? Number(m.ipk).toFixed(2) : '–'}</dd></div>
           <div className="kv"><dt>Semester</dt><dd>{m.semester}</dd></div>
@@ -45,6 +78,29 @@ export function DetailMahasiswa() {
           <div className="kv"><dt>Pernah cuti</dt><dd>{ya(m.status_cuti)}</dd></div>
           <div className="kv"><dt>Memiliki nilai E</dt><dd>{ya(m.ada_nilai_e)}</dd></div>
         </dl>
+      </section>
+
+      <section className="kartu">
+        <h2>Verifikasi data diri</h2>
+        <p className="isi">Cocokkan data dengan sumber akademik resmi. Jika ada perbedaan, jelaskan apa yang perlu diperbaiki mahasiswa.</p>
+        <div className="aksi-form">
+          <label>Catatan jika tidak sesuai (minimal 5 karakter)
+            <textarea rows={3} maxLength={500} disabled={sibuk} value={catatan} aria-describedby="batas-verifikasi"
+              onChange={(e) => { setCatatan(e.target.value); hapusGalat(); }} placeholder="Contoh isian — IPK di sistem akademik 3,21. Mohon sesuaikan data Anda." />
+          </label>
+          <p className="admin-redup" id="batas-verifikasi" role="status">
+            {panjang < 5 ? `Tambahkan ${5 - panjang} karakter lagi untuk menandai data tidak sesuai.` : `${panjang}/500 karakter. Catatan dikirim hanya jika data ditandai tidak sesuai.`}
+          </p>
+          {galat && !yakinLepas && <p className="pesan galat" role="alert">{galat}</p>}
+          <div className="admin-aksi">
+            <button className="btn isi" disabled={sibuk} onClick={() => verifikasi('terverifikasi')}>
+              {aktif === 'terverifikasi' ? 'Memverifikasi…' : 'Data Sesuai, Verifikasi'}
+            </button>
+            <button className="btn garis" disabled={sibuk || panjang < 5} aria-describedby="batas-verifikasi" onClick={() => verifikasi('tidak_sesuai')}>
+              {aktif === 'tidak_sesuai' ? 'Mengirim…' : 'Tandai Tidak Sesuai'}
+            </button>
+          </div>
+        </div>
       </section>
 
       <section className="kartu">
@@ -69,30 +125,25 @@ export function DetailMahasiswa() {
         <p className="catatan-kecil">Batas dua kali magang mencakup magang mandiri. Pastikan riwayat sesuai data akademik.</p>
       </section>
 
-      <section className="kartu">
-        <h2>Lepas NPM</h2>
-        <p className="isi">Dipakai bila NPM ini didaftarkan oleh akun yang salah. Data diri akun dihapus dan akunnya dinonaktifkan, supaya pemilik NPM bisa mendaftar ulang. Tidak bisa dilakukan jika akun sudah punya pengajuan atau riwayat magang.</p>
-        {!yakinLepas ? <button type="button" className="btn garis" style={{ marginTop: 12 }} onClick={() => setYakinLepas(true)}>Lepas NPM…</button> : (
-          <div className="baris-aksi" style={{ marginTop: 12 }}>
-            <button type="button" className="btn garis" onClick={() => setYakinLepas(false)}>Batal</button>
-            <button type="button" className="btn kuning" disabled={sibuk} onClick={() => jalan(async () => { await api(`/admin/mahasiswa/${id}/lepas-npm`, { method: 'POST' }); navigate(daftar.to, { state: daftar.state }); }, { judul: 'NPM dilepas', teks: 'Akun dinonaktifkan dan data diri dihapus. Pemilik NPM dapat mendaftar ulang.' })}>Ya, lepas NPM</button>
-          </div>
-        )}
-      </section>
+      <details className="verifikasi-khusus">
+        <summary>Tindakan khusus untuk NPM yang salah terdaftar</summary>
+        <p>Gunakan hanya jika akun yang salah mendaftarkan NPM ini. Akun akan dinonaktifkan dan data diri dihapus agar pemilik NPM dapat mendaftar ulang.</p>
+        <p>NPM tidak dapat dilepas jika sudah ada pengajuan atau riwayat magang.</p>
+        <button className="btn garis bahaya" disabled={sibuk || m.riwayat_magang.length > 0} onClick={() => { hapusGalat(); setYakinLepas(true); }}>Lepas NPM…</button>
+      </details>
 
-      <section className="kartu">
-        <h2>Verifikasi</h2>
-        <p className="isi">Cocokkan dengan data akademik resmi. Bila ada yang tidak sesuai, tulis catatan agar mahasiswa memperbaikinya.</p>
-        <form className="aksi-form" onSubmit={(e) => e.preventDefault()}>
-          <label>Catatan (wajib bila tidak sesuai)
-            <textarea rows={3} maxLength={500} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Contoh: IPK di sistem akademik 3.21, bukan 3.45" />
-          </label>
-          <div className="baris-aksi" style={{ marginTop: 0 }}>
-            <button className="btn garis" type="button" disabled={sibuk || catatan.trim().length < 5} style={{ color: 'var(--red-fg)', borderColor: 'var(--red-fg)' }} onClick={() => verifikasi('tidak_sesuai')}>Tandai Tidak Sesuai</button>
-            <button className="btn isi" type="button" disabled={sibuk} onClick={() => verifikasi('terverifikasi')}>Data Sesuai, Verifikasi</button>
+      {yakinLepas && (
+        <Dialog judul="Lepas NPM dari akun ini?" onTutup={tutup} sibuk={sibuk}>
+          <Identitas mahasiswa={m} />
+          <p>{m.email}</p>
+          <p className="isi">Data diri mahasiswa akan dihapus dan akun dinonaktifkan. Pemilik NPM bisa mendaftar ulang. Tindakan ini tidak bisa dibatalkan.</p>
+          {galat && <p className="pesan galat" role="alert">{galat}</p>}
+          <div className="dialog-aksi">
+            <button className="btn garis" disabled={sibuk} onClick={tutup}>Batal</button>
+            <button className="btn garis bahaya" disabled={sibuk} onClick={lepasNpm}>{sibuk ? 'Melepas…' : 'Ya, lepas NPM'}</button>
           </div>
-        </form>
-      </section>
-    </div>
+        </Dialog>
+      )}
+    </>
   );
 }
