@@ -6,7 +6,7 @@ import { tanggalAngka } from '../format';
 
 // Daftar dokumen PDF dengan tombol Preview (tampil di panel di bawahnya) dan Unduh.
 // berkas: [{ kunci, label, nama, path, pada? }]; berkas tanpa path dianggap belum diunggah; `pada` (opsional) menambah kolom Tanggal Unggah.
-export default function DaftarPratinjau({ berkas, judulPanel = 'Preview' }) {
+export default function DaftarPratinjau({ berkas, judulPanel = 'Preview', ringkas = false }) {
   const [terpilih, setTerpilih] = useState(null);
   const [url, setUrl] = useState(null);
   const [galat, setGalat] = useState(null);
@@ -21,33 +21,44 @@ export default function DaftarPratinjau({ berkas, judulPanel = 'Preview' }) {
     return () => { batal = true; if (objek) URL.revokeObjectURL(objek); };
   }, [terpilih]);
 
+  function aksi(b) {
+    const teks = galat && terpilih?.path === b.path ? 'Coba lagi' : 'Pratinjau';
+    return (
+      <>
+        <button type="button" className="btn garis kecil" aria-label={`${teks} ${b.label}`} onClick={() => setTerpilih({ ...b })}>
+          {teks}
+        </button>
+        <UnduhBerkas className="btn garis kecil" path={b.path} nama={b.nama ?? `${b.kunci}.pdf`} label={b.label} />
+      </>
+    );
+  }
+
   const adaTgl = berkas.some((b) => b.pada);
   return (
     <>
-      <Tabel>
-        <table className="tabel-dok">
-          <thead><tr><th>Dokumen</th><th>Format</th>{adaTgl && <th>Tanggal Unggah</th>}<th><span className="sr">Aksi</span></th></tr></thead>
-          <tbody>
-            {berkas.map((b) => (
-              <tr key={b.kunci}>
-                <td>{b.label}{b.nama && <small>{b.nama}</small>}</td>
-                <td>PDF</td>
-                {adaTgl && <td>{b.pada ? tanggalAngka(b.pada) : '–'}</td>}
-                <td className="td-aksi">
-                  {b.path ? (
-                    <>
-                      <button type="button" className="btn garis kecil" aria-label={`Pratinjau ${b.label}`} onClick={() => setTerpilih({ ...b })}>
-                        {galat && terpilih?.path === b.path ? 'Coba lagi' : 'Preview'}
-                      </button>
-                      <UnduhBerkas className="btn garis kecil" path={b.path} nama={b.nama ?? `${b.kunci}.pdf`} label={b.label} />
-                    </>
-                  ) : <span className="badge abu">Belum diunggah</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Tabel>
+      {ringkas ? (
+        <div className="td-aksi">{aksi(berkas[0])}</div>
+      ) : (
+        <Tabel>
+          <table className="tabel-dok">
+            <thead><tr><th>Dokumen</th><th>Format</th>{adaTgl && <th>Tanggal Unggah</th>}<th><span className="sr">Aksi</span></th></tr></thead>
+            <tbody>
+              {berkas.map((b) => (
+                <tr key={b.kunci}>
+                  <td>{b.label}{b.nama && <small>{b.nama}</small>}</td>
+                  <td>PDF</td>
+                  {adaTgl && <td>{b.pada ? tanggalAngka(b.pada) : '–'}</td>}
+                  <td className="td-aksi">
+                    {b.path ? (
+                      aksi(b)
+                    ) : <span className="badge abu">Belum diunggah</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Tabel>
+      )}
       {galat && <p className="pesan galat" role="alert" style={{ marginTop: 10 }}>Pratinjau {terpilih?.label} gagal. {galat}</p>}
       {terpilih && (
         <div className="panel-pratinjau">

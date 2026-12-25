@@ -82,3 +82,25 @@
   .knv-simpan .btn, .knv-aksi .btn { flex: 1 1 auto; }
   .knv-lompat, .knv-kembali, .knv-judul a { min-height: 44px; }
 }
+
+.knv-pasangan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.knv-identitas { background: var(--kertas); padding: 20px 24px; border-radius: 12px; }
+.knv-identitas > .knv-kepala { border-bottom: 1px solid var(--garis); padding-bottom: 12px; margin-bottom: 16px; }
+.knv-info h2 { font-size: 16px; }
+.knv-info .kv-polos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.knv-info .kv-polos dt { font-size: 13px; color: var(--redup); }
+.knv-info .kv-polos dd { font-weight: 500; }
+.knv-info .kv-polos .lebar { grid-column: 1 / -1; }
+.knv-berkas .knv-judul { padding-bottom: 4px; }
+.knv-berkas .td-aksi { margin-top: 16px; }
+.knv-berkas .panel-pratinjau { padding: 0; border: 0; }
+.knv-berkas .panel-judul { padding: 8px 12px; }
+.knv-keputusan > a { justify-self: start; }
+.konversi .kv-polos dd a { color: var(--violet-33); text-decoration: underline; }
+@media (max-width: 1100px) {
+  .knv-pasangan { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+@media (max-width: 640px) {
+  .knv-identitas { padding: 16px; }
+  .knv-kepala > span:not(.badge) { font-size: 13px; }
+}

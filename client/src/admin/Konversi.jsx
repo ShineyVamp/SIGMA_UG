@@ -1,13 +1,10 @@
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
-// PERAN: ADMIN PRODI — konversi SKS (FR-06, FR-07, FR-08).
-// Alur: periksa berkas (diajukan → ditinjau) → pemetaan mata kuliah dan SKS → "Setujui Konversi" menerbitkan surat konversi (→ diterbitkan).
-// Dosen pendamping ditetapkan terpisah di Penugasan Dosen (admin/Penugasan.jsx).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import EditorPemetaan from './PemetaanKonversi.jsx';
 import './konversi.css';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, useAksi, useApi } from '../api';
+import { api, useApi } from '../api';
 import UnduhBerkas from '../components/UnduhBerkas.jsx';
 import Badge from '../components/Badge.jsx';
 import Dialog from '../components/Dialog.jsx';
@@ -82,21 +79,9 @@ export function DaftarKonversi() {
   );
 }
 
-// Kartu "Kuota Konversi Magang": berapa konversi yang sudah disetujui dari batas dua kali (BR-03).
-function Kuota({ kuota }) {
-  const sisa = Math.max(0, kuota.batas - kuota.disetujui);
-  return (
-    <section className="kartu kuota">
-      <h2>Kuota Konversi Magang</h2>
-      <p className="isi">Konversi disetujui: <strong>{kuota.disetujui} dari {kuota.batas}</strong> · Sisa kuota: <strong>{sisa}</strong></p>
-      <div className="progres" role="progressbar" aria-valuenow={kuota.disetujui} aria-valuemax={kuota.batas}><span style={{ width: `${Math.min(100, (kuota.disetujui / kuota.batas) * 100)}%` }} /></div>
-    </section>
-  );
-}
-
 const InfoMahasiswa = ({ k }) => (
-  <section className="kartu">
-    <h2>Informasi Mahasiswa</h2>
+  <section className="knv-info">
+    <h2>Mahasiswa</h2>
     <dl className="kv-polos">
       <div><dt>Nama</dt><dd>{k.mahasiswa.nama}</dd></div>
       <div><dt>NPM</dt><dd>{k.mahasiswa.npm}</dd></div>
@@ -110,8 +95,8 @@ const InfoMahasiswa = ({ k }) => (
 );
 
 const InfoPerusahaan = ({ k }) => (
-  <section className="kartu">
-    <h2>Informasi Perusahaan</h2>
+  <section className="knv-info">
+    <h2>Perusahaan</h2>
     <dl className="kv-polos">
       <div><dt>Perusahaan</dt><dd>{k.nama_perusahaan}</dd></div>
       <div><dt>Posisi / divisi</dt><dd>{k.posisi}</dd></div>
@@ -122,12 +107,21 @@ const InfoPerusahaan = ({ k }) => (
   </section>
 );
 
-// Satu berkas = satu kartu (desain: "Surat Penerimaan" dan "Silabus Magang" terpisah, masing-masing berlencana Lengkap).
-function KartuBerkas({ judul, kunci, berkas, path }) {
+function KartuBerkas({ judul, kunci, berkas, id }) {
   return (
-    <section className="kartu">
-      <div className="kartu-kepala"><h2>{judul}</h2>{berkas ? <span className="badge hijau">Lengkap</span> : <span className="badge merah">Belum ada</span>}</div>
-      <DaftarPratinjau berkas={[{ kunci, label: judul, nama: berkas?.nama, path: berkas ? path : null }]} />
+    <section className="knv-panel knv-berkas">
+      <div className="knv-judul">
+        <h2>{judul}</h2>
+        <span className={berkas ? 'badge hijau' : 'badge merah'}>{berkas ? 'Tersedia' : 'Belum ada'}</span>
+      </div>
+      {berkas && (
+        <>
+          <p className="knv-catatan">{berkas.nama}</p>
+          <DaftarPratinjau ringkas judulPanel="Pratinjau" berkas={[{
+            kunci, label: judul, nama: berkas.nama, path: `/admin/konversi/${id}/${kunci}`,
+          }]} />
+        </>
+      )}
     </section>
   );
 }
@@ -138,111 +132,167 @@ const TabelMatkul = ({ matkul }) => (
       <thead><tr><th>No</th><th>Kode</th><th>Mata Kuliah</th><th>SKS Diakui</th><th>Keterangan</th></tr></thead>
       <tbody>
         {matkul.map((x, i) => <tr key={x.id_matkul}><td>{i + 1}</td><td>{x.kode_mk}</td><td>{x.nama_mk}</td><td>{x.sks_diakui}</td><td>{x.keterangan}</td></tr>)}
-        <tr><td /><td /><td><strong>Total SKS</strong></td><td><strong>{matkul.reduce((t, x) => t + x.sks_diakui, 0)}</strong></td><td /></tr>
       </tbody>
     </table>
   </Tabel>
 );
 
-export function DetailKonversiAdmin() {
-  const { id } = useParams();
+const RIWAYAT = {
+  diajukan: 'Pengajuan dikirim mahasiswa',
+  ditinjau: 'Berkas diperiksa',
+  diproses: 'Pemetaan disetujui',
+  diterbitkan: 'Konversi disetujui dan surat diterbitkan',
+  selesai: 'Dokumen akhir disetujui (magang selesai)',
+};
+
+function HasilKonversi({ k }) {
+  return (
+    <div className="knv-ruang">
+      <section className="knv-panel">
+        <div className="knv-judul">
+          <h2>Hasil pemetaan</h2>
+          <strong>{k.matkul.reduce((t, m) => t + Number(m.sks_diakui), 0)} SKS</strong>
+        </div>
+        <TabelMatkul matkul={k.matkul} />
+      </section>
+      <div className="knv-kolom">
+        <section className="knv-panel">
+          <h2>Surat konversi</h2>
+          <dl className="kv-polos satu-kolom">
+            <div><dt>Nomor surat</dt><dd>{k.surat?.nomor_surat ?? '–'}</dd></div>
+            <div><dt>Tanggal persetujuan</dt><dd>{k.disetujui_pada ? tanggalPanjang(k.disetujui_pada) : '–'}</dd></div>
+            <div><dt>Diperiksa oleh</dt><dd>{k.admin_pemeriksa ?? '–'}</dd></div>
+            <div><dt>Dosen pendamping</dt><dd>{k.dosen?.nama ?? <Link to={`/admin/penugasan/${k.id}`}>Belum ditugaskan — Tugaskan</Link>}</dd></div>
+          </dl>
+          {k.surat && (
+            <div className="knv-aksi">
+              <TautanBerkas className="btn garis" path={`/admin/konversi/${k.id}/surat`}>Pratinjau surat</TautanBerkas>
+              <UnduhBerkas className="btn isi" path={`/admin/konversi/${k.id}/surat`} nama={`${k.surat.nomor_surat.replaceAll('/', '-')}.pdf`} />
+            </div>
+          )}
+        </section>
+        <section>
+          <h2>Riwayat perubahan status</h2>
+          <RiwayatStatus item={k.riwayat.map((x) => ({ judul: RIWAYAT[x.status] ?? x.status, pada: x.pada }))} />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function Pemeriksaan({ k, muat }) {
   const navigate = useNavigate();
-  const { data: k, error, muat } = useApi(`/admin/konversi/${id}`);
+  const mengirim = useRef(false);
+  const { state } = useLocation();
   const [alasan, setAlasan] = useState('');
   const [tolak, setTolak] = useState(false);
-  const { sibuk, galat, jalan } = useAksi(muat);
-  const periksa = (body) => jalan(() => api(`/admin/konversi/${id}/periksa`, { method: 'POST', body }), body.lengkap ? { judul: 'Berkas dinyatakan lengkap', teks: 'Lanjut ke pemetaan mata kuliah.' } : { judul: 'Pengajuan konversi ditolak', teks: 'Alasan penolakan dikirim ke mahasiswa.' });
+  const [sibuk, setSibuk] = useState(false);
+  const [galat, setGalat] = useState('');
+  const lengkap = k.surat_penerimaan && k.silabus;
+  const pemetaan = `/admin/konversi/${k.id}/pemetaan`;
 
-  if (error) return <p className="sub" role="alert">{error.message}</p>;
-  if (!k) return <Muat />;
-  const disetujui = ['diterbitkan', 'selesai'].includes(k.status);
+  async function periksa(terima) {
+    if (mengirim.current) return;
+    mengirim.current = true;
+    setSibuk(true);
+    setGalat('');
+    try {
+      await api(`/admin/konversi/${k.id}/periksa`, {
+        method: 'POST', body: terima ? { lengkap: true } : { lengkap: false, alasan: alasan.trim() },
+      });
+      if (terima) navigate(pemetaan, { state });
+      else {
+        setTolak(false);
+        await muat();
+      }
+    } catch (e) {
+      setGalat(e.message);
+    } finally {
+      mengirim.current = false;
+      setSibuk(false);
+    }
+  }
 
   return (
-    <div className="halaman admin-lebar">
-      <header className="masuk">
-        <h1 className="judul">{disetujui ? 'Detail Hasil Konversi' : 'Detail Pemeriksaan Konversi SKS'}</h1>
-        <p className="sub">Pengajuan {k.mahasiswa.nama} · {tanggalAngka(k.diajukan_pada)} · {k.nomor}</p>
-      </header>
-      <Link to="/admin/konversi" className="kembali">← Kembali ke daftar</Link>
-      {galat && <p className="banner-galat" role="alert">{galat}</p>}
-      {k.status === 'ditolak' && <p className="banner-galat" role="status"><strong>Pengajuan ditolak</strong>{k.alasan_penolakan} Mahasiswa dapat memperbaiki dan mengajukan ulang.</p>}
-
-      <div className="dua-kolom-admin rata">
-        <InfoMahasiswa k={k} />
-        <InfoPerusahaan k={k} />
+    <>
+      <div className="knv-pasangan">
+        <KartuBerkas judul="Surat penerimaan" kunci="surat-penerimaan" berkas={k.surat_penerimaan} id={k.id} />
+        <KartuBerkas judul="Silabus magang" kunci="silabus" berkas={k.silabus} id={k.id} />
       </div>
-
-      {disetujui ? (
-        <div className="dua-kolom-admin">
-          <section className="kartu">
-            <div className="kartu-kepala"><h2>Hasil Pemetaan Mata Kuliah</h2><Status nilai={k.status} /></div>
-            <TabelMatkul matkul={k.matkul} />
-          </section>
-          <div className="kolom-samping">
-            <section className="kartu">
-              <h2>Status Persetujuan</h2>
-              <dl className="kv-polos satu-kolom">
-                <div><dt>Tanggal persetujuan</dt><dd>{k.disetujui_pada ? tanggalPanjang(k.disetujui_pada) : '–'}</dd></div>
-                <div><dt>Diperiksa oleh</dt><dd>{k.admin_pemeriksa ?? '–'}</dd></div>
-                <div><dt>Nomor surat</dt><dd>{k.surat?.nomor_surat ?? '–'}</dd></div>
-                <div><dt>Dosen pendamping</dt><dd>{k.dosen?.nama ?? <Link to={`/admin/penugasan/${k.id}`} className="aksi-kecil">Belum ditugaskan — Tugaskan</Link>}</dd></div>
-              </dl>
-            </section>
-            {k.surat && (
-              <section className="kartu">
-                <h2>Preview Surat Konversi</h2>
-                <div className="aksi-keputusan" style={{ marginTop: 0 }}>
-                  <TautanBerkas className="btn isi" path={`/admin/konversi/${k.id}/surat`}>Preview Surat</TautanBerkas>
-                  <UnduhBerkas path={`/admin/konversi/${k.id}/surat`} nama={`${k.surat.nomor_surat.replaceAll('/', '-')}.pdf`} />
-                </div>
-              </section>
-            )}
-            <section className="kartu"><h2>Riwayat Perubahan Status</h2><RiwayatStatus item={k.riwayat.map((x) => ({ judul: { diajukan: 'Pengajuan dikirim mahasiswa', ditinjau: 'Berkas diperiksa', diproses: 'Pemetaan disetujui', diterbitkan: 'Konversi disetujui dan surat diterbitkan', selesai: 'Dokumen akhir disetujui (Magang Selesai)' }[x.status] ?? x.status, pada: x.pada }))} /></section>
-          </div>
+      <section className="knv-keputusan">
+        <div className="knv-kepala">
+          <h2>Keputusan pemeriksaan</h2>
+          <span>Kuota magang terpakai <strong>{k.kuota.disetujui} dari {k.kuota.batas}</strong> · Sisa {Math.max(0, k.kuota.batas - k.kuota.disetujui)}</span>
         </div>
-      ) : (
-        <>
-          <div className="dua-kolom-admin rata">
-            <KartuBerkas judul="Surat Penerimaan" kunci="sp" berkas={k.surat_penerimaan} path={`/admin/konversi/${k.id}/surat-penerimaan`} />
-            <KartuBerkas judul="Silabus Magang" kunci="sil" berkas={k.silabus} path={`/admin/konversi/${k.id}/silabus`} />
-          </div>
-          <div className="dua-kolom-admin">
-            <section className="kartu">
-              <h2>Langkah Berikutnya</h2>
-              {k.status === 'diajukan' && (
-                <>
-                  <p className="isi">Pastikan kedua berkas lengkap dan sesuai. Batas dua kali magang sudah diperiksa saat validasi surat rekomendasi.</p>
-                  <div className="aksi-keputusan">
-                    <button className="btn isi" disabled={sibuk || !k.surat_penerimaan || !k.silabus} onClick={async () => { if (await periksa({ lengkap: true })) navigate(`/admin/konversi/${id}/pemetaan`); }}>Lanjut ke Pemetaan Mata Kuliah</button>
-                    <button className="btn garis bahaya" disabled={sibuk} onClick={() => setTolak(true)}>Tolak</button>
-                  </div>
-                </>
-              )}
-              {['ditinjau', 'diproses'].includes(k.status) && (
-                <>
-                  <p className="isi">Berkas sudah diperiksa. Petakan mata kuliah dan SKS yang diakui, lalu setujui konversi.</p>
-                  <Link className="btn isi" style={{ marginTop: 12 }} to={`/admin/konversi/${id}/pemetaan`}>Lanjut ke Pemetaan Mata Kuliah</Link>
-                </>
-              )}
-              {k.status === 'ditolak' && <p className="isi">Pengajuan ini sudah ditolak.</p>}
-            </section>
-            <Kuota kuota={k.kuota} />
-          </div>
-        </>
-      )}
-
+        {k.status === 'diajukan' && (
+          <>
+            <p>{lengkap ? 'Pastikan kedua berkas sesuai. Menyatakan berkas lengkap akan mengubah status pengajuan ke tahap pemetaan.'
+              : 'Kedua berkas harus tersedia sebelum pengajuan dapat dinyatakan lengkap.'} Batas dua kali magang sudah diperiksa saat validasi surat rekomendasi.</p>
+            {galat && !tolak && <p role="alert" className="pesan galat">{galat}</p>}
+            <div className="knv-aksi">
+              <button className="btn isi" disabled={sibuk || !lengkap} onClick={() => periksa(true)}>
+                {sibuk && !tolak ? 'Memproses…' : 'Nyatakan lengkap dan lanjutkan'}
+              </button>
+              <button className="btn garis bahaya" disabled={sibuk} onClick={() => { setGalat(''); setTolak(true); }}>Tolak</button>
+            </div>
+          </>
+        )}
+        {k.status === 'ditinjau' && (
+          <>
+            <p>Berkas sudah diperiksa. Petakan mata kuliah dan SKS yang diakui sebelum menyetujui konversi.</p>
+            <Link className="btn isi" to={pemetaan} state={state}>Lanjutkan pemetaan</Link>
+          </>
+        )}
+        {k.status === 'diproses' && <p role="status">Pemetaan sudah disetujui. Surat sedang diproses.</p>}
+        {k.status === 'ditolak' && <p role="status"><strong>Pengajuan ditolak.</strong> {k.alasan_penolakan}</p>}
+      </section>
       {tolak && (
-        <Dialog judul="Tolak Konversi" onTutup={() => setTolak(false)}>
-          <form className="aksi-form" style={{ marginTop: 0 }} onSubmit={async (e) => { e.preventDefault(); await periksa({ lengkap: false, alasan }); setTolak(false); }}>
-            <label>Alasan penolakan *
-              <textarea rows={3} required minLength={5} maxLength={500} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="Ditampilkan kepada mahasiswa" />
+        <Dialog judul="Tolak pengajuan konversi?" sibuk={sibuk} onTutup={() => { setTolak(false); setGalat(''); }}>
+          <form className="aksi-form" onSubmit={(e) => { e.preventDefault(); periksa(false); }}>
+            <strong>{k.mahasiswa.nama} · {k.mahasiswa.npm}</strong>
+            <label>Alasan penolakan untuk mahasiswa (5–500 karakter)
+              <textarea rows={3} required minLength={5} maxLength={500} value={alasan} disabled={sibuk} onChange={(e) => setAlasan(e.target.value)} />
             </label>
+            {galat && <p className="pesan galat" role="alert">{galat}</p>}
             <div className="dialog-aksi">
-              <button className="btn garis" type="button" onClick={() => setTolak(false)}>Batal</button>
-              <button className="btn garis bahaya" type="submit" disabled={sibuk}>Tolak Konversi</button>
+              <button className="btn garis" type="button" disabled={sibuk} onClick={() => { setTolak(false); setGalat(''); }}>Batal</button>
+              <button className="btn garis bahaya" disabled={sibuk || alasan.trim().length < 5}>{sibuk ? 'Memproses…' : 'Tolak Konversi'}</button>
             </div>
           </form>
         </Dialog>
+      )}
+    </>
+  );
+}
+
+export function DetailKonversiAdmin() {
+  const { id } = useParams();
+  const { data: k, error, muat } = useApi(`/admin/konversi/${id}`);
+  const disetujui = k && ['diterbitkan', 'selesai'].includes(k.status);
+
+  return (
+    <div className="halaman admin-lebar konversi">
+      <Kembali to="/admin/konversi">Kembali ke daftar</Kembali>
+      <header className="knv-kepala">
+        <h1>{disetujui ? 'Hasil konversi SKS' : 'Pemeriksaan konversi SKS'}</h1>
+        {k && <Status nilai={k.status} />}
+      </header>
+      {error ? (
+        <div role="alert" className="banner-galat">{error.message} <button className="btn garis kecil" onClick={muat}>Coba lagi</button></div>
+      ) : !k ? <Muat /> : (
+        <>
+          <div className="knv-identitas">
+            <div className="knv-kepala">
+              <strong>{k.nomor}</strong>
+              <span>Diajukan {tanggalAngka(k.diajukan_pada)}</span>
+            </div>
+            <div className="knv-pasangan">
+              <InfoMahasiswa k={k} />
+              <InfoPerusahaan k={k} />
+            </div>
+          </div>
+          {disetujui ? <HasilKonversi k={k} /> : <Pemeriksaan key={k.id} k={k} muat={muat} />}
+        </>
       )}
     </div>
   );
