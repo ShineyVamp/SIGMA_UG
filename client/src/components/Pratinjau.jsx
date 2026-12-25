@@ -1,6 +1,7 @@
 import Tabel from './Tabel.jsx';
 import { useEffect, useState } from 'react';
-import { ambilBlobUrl, unduhBerkas } from '../api';
+import { ambilBlobUrl } from '../api';
+import UnduhBerkas from './UnduhBerkas.jsx';
 import { tanggalAngka } from '../format';
 
 // Daftar dokumen PDF dengan tombol Preview (tampil di panel di bawahnya) dan Unduh.
@@ -18,7 +19,7 @@ export default function DaftarPratinjau({ berkas, judulPanel = 'Preview' }) {
     let objek = null;
     ambilBlobUrl(terpilih.path).then((u) => { if (batal) URL.revokeObjectURL(u); else { objek = u; setUrl(u); } }, (e) => !batal && setGalat(e.message));
     return () => { batal = true; if (objek) URL.revokeObjectURL(objek); };
-  }, [terpilih?.path]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [terpilih]);
 
   const adaTgl = berkas.some((b) => b.pada);
   return (
@@ -35,8 +36,10 @@ export default function DaftarPratinjau({ berkas, judulPanel = 'Preview' }) {
                 <td className="td-aksi">
                   {b.path ? (
                     <>
-                      <button type="button" className="btn garis kecil" onClick={() => setTerpilih(b)}>Preview</button>
-                      <button type="button" className="btn garis kecil" onClick={() => unduhBerkas(b.path, b.nama ?? `${b.kunci}.pdf`).catch((e) => setGalat(e.message))}>Unduh</button>
+                      <button type="button" className="btn garis kecil" aria-label={`Pratinjau ${b.label}`} onClick={() => setTerpilih({ ...b })}>
+                        {galat && terpilih?.path === b.path ? 'Coba lagi' : 'Preview'}
+                      </button>
+                      <UnduhBerkas className="btn garis kecil" path={b.path} nama={b.nama ?? `${b.kunci}.pdf`} label={b.label} />
                     </>
                   ) : <span className="badge abu">Belum diunggah</span>}
                 </td>
@@ -45,7 +48,7 @@ export default function DaftarPratinjau({ berkas, judulPanel = 'Preview' }) {
           </tbody>
         </table>
       </Tabel>
-      {galat && <p className="pesan galat" role="alert" style={{ marginTop: 10 }}>{galat}</p>}
+      {galat && <p className="pesan galat" role="alert" style={{ marginTop: 10 }}>Pratinjau {terpilih?.label} gagal. {galat}</p>}
       {terpilih && (
         <div className="panel-pratinjau">
           <p className="panel-judul">{judulPanel}: {terpilih.label}</p>

@@ -5,7 +5,8 @@ import Muat from '../components/Muat.jsx';
 // Detail: pemeriksaan per pengajuan (setujui, minta perbaikan, tolak) atau ringkasan pengajuan yang sudah disetujui.
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { api, bukaBerkas, unduhBerkas, useAksi, useApi } from '../api';
+import { api, bukaBerkas, useAksi, useApi } from '../api';
+import UnduhBerkas from '../components/UnduhBerkas.jsx';
 import Badge from '../components/Badge.jsx';
 import Dialog from '../components/Dialog.jsx';
 import TautanBerkas from '../components/Berkas.jsx';
@@ -291,7 +292,7 @@ export function DetailRekomendasiAdmin() {
                 <h2>Preview Surat</h2>
                 <div className="aksi-keputusan">
                   <TautanBerkas className="btn isi" path={`/admin/rekomendasi/${p.id}/surat`}>Lihat Surat (PDF)</TautanBerkas>
-                  <button type="button" className="btn garis" onClick={() => unduhBerkas(`/admin/rekomendasi/${p.id}/surat`, `${p.surat.nomor_surat.replaceAll('/', '-')}.pdf`)}>Unduh</button>
+                  <UnduhBerkas path={`/admin/rekomendasi/${p.id}/surat`} nama={`${p.surat.nomor_surat.replaceAll('/', '-')}.pdf`} />
                   <button type="button" className="btn garis" disabled={sibuk} onClick={() => setMode('ulang')}>Terbitkan Ulang</button>
                 </div>
                 <p className="catatan-kecil">Terbitkan ulang untuk mengganti nomor surat atau tanda tangan. Mahasiswa otomatis mengunduh versi terbaru.</p>

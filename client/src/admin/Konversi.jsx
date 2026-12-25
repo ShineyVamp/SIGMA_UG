@@ -7,7 +7,8 @@ import { useState } from 'react';
 import EditorPemetaan from './PemetaanKonversi.jsx';
 import './konversi.css';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, unduhBerkas, useAksi, useApi } from '../api';
+import { api, useAksi, useApi } from '../api';
+import UnduhBerkas from '../components/UnduhBerkas.jsx';
 import Badge from '../components/Badge.jsx';
 import Dialog from '../components/Dialog.jsx';
 import TautanBerkas from '../components/Berkas.jsx';
@@ -192,7 +193,7 @@ export function DetailKonversiAdmin() {
                 <h2>Preview Surat Konversi</h2>
                 <div className="aksi-keputusan" style={{ marginTop: 0 }}>
                   <TautanBerkas className="btn isi" path={`/admin/konversi/${k.id}/surat`}>Preview Surat</TautanBerkas>
-                  <button type="button" className="btn garis" onClick={() => unduhBerkas(`/admin/konversi/${k.id}/surat`, `${k.surat.nomor_surat.replaceAll('/', '-')}.pdf`)}>Unduh</button>
+                  <UnduhBerkas path={`/admin/konversi/${k.id}/surat`} nama={`${k.surat.nomor_surat.replaceAll('/', '-')}.pdf`} />
                 </div>
               </section>
             )}

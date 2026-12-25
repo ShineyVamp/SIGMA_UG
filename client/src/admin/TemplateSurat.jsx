@@ -3,7 +3,8 @@ import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — manajemen template surat rekomendasi & konversi (NFR-06; SDD tabel 16).
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, unduhBerkas, useAksi, useApi } from '../api';
+import { api, useAksi, useApi } from '../api';
+import UnduhBerkas from '../components/UnduhBerkas.jsx';
 
 const TAB = [['semua', 'Semua'], ['rekomendasi', 'Surat Rekomendasi'], ['konversi', 'Surat Konversi']];
 const LABEL_JENIS = { rekomendasi: 'Surat Rekomendasi', konversi: 'Surat Konversi' };
@@ -90,13 +91,7 @@ export default function TemplateSurat() {
                         </button>
                       )}
                       <button type="button" className="btn garis kecil" disabled={sibuk} onClick={() => salinKeEditor(t)}>Salin ke Editor</button>
-                      <button
-                        type="button"
-                        className="btn garis kecil"
-                        onClick={() => unduhBerkas(`/admin/template-surat/${t.id}/isi?unduh=1`, `${t.jenis_surat}-${t.id}.txt`)}
-                      >
-                        Unduh (.txt)
-                      </button>
+                      <UnduhBerkas className="btn garis kecil" path={`/admin/template-surat/${t.id}/isi?unduh=1`} nama={`${t.jenis_surat}-${t.id}.txt`}>Unduh (.txt)</UnduhBerkas>
                       {!t.bawaan && (
                         <button
                           type="button"
