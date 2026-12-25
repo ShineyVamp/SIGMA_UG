@@ -1,6 +1,5 @@
 import Muat from '../components/Muat.jsx';
 // KERANGKA PERAN ADMIN PRODI (FR-01): beberapa akun admin dengan hak setara. Akun dibuat tim pengembang (server/scripts/buat-akun.js).
-// Menu mengikuti desain Figma admin. Mata Kuliah tidak ada di menu desain: dibuka dari halaman Pemetaan Mata Kuliah (/admin/mata-kuliah).
 import { Navigate, Outlet } from 'react-router-dom';
 import { useApi } from '../api';
 import Kerangka from '../components/Kerangka.jsx';
@@ -9,13 +8,22 @@ import Notifikasi from './Notifikasi.jsx';
 import './admin.css';
 
 const menu = [
-  ['/admin', 'Dashboard', 'nav-dashboard', true],
-  ['/admin/periode', 'Informasi Periode', 'nav-dokumen'],
-  ['/admin/rekomendasi', 'Pengajuan Surat Rekomendasi', 'nav-surat'],
-  ['/admin/konversi', 'Penerimaan Konversi SKS', 'nav-konversi'],
-  ['/admin/penugasan', 'Penugasan Dosen', 'nav-profil'],
-  ['/admin/monitoring', 'Monitoring Magang', 'nav-dokumen'],
-  ['/admin/akun', 'Manajemen Akun', 'nav-profil'],
+  { judul: 'Pengajuan', tautan: [
+    ['/admin/rekomendasi', 'Surat Rekomendasi', 'surat'],
+    ['/admin/konversi', 'Konversi SKS', 'konversi'],
+  ] },
+  { judul: 'Pelaksanaan', tautan: [
+    ['/admin/periode', 'Informasi Periode', 'periode'],
+    ['/admin/penugasan', 'Penugasan Dosen', 'penugasan'],
+    ['/admin/monitoring', 'Monitoring Magang', 'monitoring'],
+  ] },
+  { judul: 'Pengaturan', tautan: [
+    ['/admin/akun', 'Manajemen Akun', 'akun', '/admin/mahasiswa/:id'],
+    ['/admin/mata-kuliah', 'Mata Kuliah', 'matkul'],
+    ['/admin/kategori-perusahaan', 'Kategori Perusahaan', 'perusahaan'],
+    ['/admin/template-surat', 'Templat Surat', 'dokumen'],
+    ['/admin/notifikasi-email', 'Notifikasi Email', 'email'],
+  ] },
 ];
 
 export default function AdminShell() {
@@ -33,6 +41,7 @@ function Isi() {
   const { data: periode } = useApi('/publik/periode');
   return (
     <Kerangka
+      peran="Admin Prodi"
       menu={menu}
       beranda="/admin"
       profil="/admin/profil"

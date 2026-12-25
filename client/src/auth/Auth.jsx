@@ -288,7 +288,6 @@ export function AturUlangPassword() {
     if (error) throw error;
     navigate(arahPeran, { replace: true });
   });
-  useEffect(() => { document.title = 'Atur Ulang Kata Sandi · SIGMA UG'; }, []);
 
   return (
     <Tata judul="Atur ulang kata sandi" sub="Pilih kata sandi baru untuk akun Anda." kaki={<Link to="/masuk">← Kembali ke halaman masuk</Link>}>

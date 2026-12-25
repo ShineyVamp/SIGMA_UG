@@ -7,16 +7,18 @@ import { useAkses } from '../auth/sesi';
 import Notifikasi from '../admin/Notifikasi.jsx';
 import Tour from './Tour.jsx';
 
+const riwayat = ['/riwayat-magang', 'Riwayat Magang Mahasiswa', 'riwayat'];
 const menu = [
-  ['/dashboard', 'Dashboard', 'nav-dashboard'],
-  ['/surat-rekomendasi', 'Surat Rekomendasi', 'nav-surat'],
-  ['/konversi-sks', 'Konversi SKS', 'nav-konversi'],
-  ['/dokumen-magang', 'Dokumen Magang', 'nav-dokumen'],
-  ['/riwayat-magang', 'Riwayat Magang Mahasiswa', 'nav-dokumen'],
+  { judul: 'Pengajuan', tautan: [
+    ['/surat-rekomendasi', 'Surat Rekomendasi', 'surat'],
+    ['/konversi-sks', 'Konversi SKS', 'konversi'],
+  ] },
+  { judul: 'Pelaksanaan', tautan: [
+    ['/dokumen-magang', 'Dokumen Magang', 'dokumen'],
+    riwayat,
+  ] },
 ];
-const menuTerkunci = [
-  ['/riwayat-magang', 'Riwayat Magang Mahasiswa', 'nav-dokumen'],
-];
+const menuTerkunci = [{ judul: 'Magang', tautan: [riwayat] }];
 
 // Pengaman: hanya mahasiswa yang sudah masuk boleh melihat halaman ini. Server tetap memverifikasi setiap permintaan.
 export default function MahasiswaShell() {
@@ -40,6 +42,7 @@ function Isi() {
 
   return (
     <Kerangka
+      peran="Mahasiswa"
       menu={terkunci ? menuTerkunci : menu}
       beranda={terkunci ? '/riwayat-magang' : '/dashboard'}
       profil={terkunci ? null : '/profil'}

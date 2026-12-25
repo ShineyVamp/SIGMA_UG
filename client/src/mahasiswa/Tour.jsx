@@ -1,6 +1,7 @@
 // PERAN: MAHASISWA — panduan singkat untuk akun baru. Muncul sekali setelah data diri pertama tersimpan (per akun, disimpan di browser),
 // menyorot menu di kiri satu per satu. Bisa diulang dari halaman Profil lewat peristiwa 'sigma-tur'.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import './tour.css';
 
 const LANGKAH = [
@@ -24,12 +25,24 @@ export default function Tour({ email }) {
     return () => window.removeEventListener('sigma-tur', ulang);
   }, [email]);
 
+  const judul = useRef(null);
   const langkah = i === null ? null : LANGKAH[i];
   useEffect(() => {
-    if (!langkah?.to) return undefined;
+    if (!langkah) return undefined;
+    judul.current.focus({ preventScroll: true });
+    if (!langkah.to) return undefined;
     const el = document.querySelector(`.aside a.nav-link[href="${langkah.to}"]`);
-    el?.classList.add('tur-sorot');
-    return () => el?.classList.remove('tur-sorot');
+    const layar = window.matchMedia('(min-width: 901px)');
+    const sorot = () => {
+      el?.classList.toggle('tur-sorot', layar.matches);
+      if (layar.matches) el?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    };
+    sorot();
+    layar.addEventListener('change', sorot);
+    return () => {
+      layar.removeEventListener('change', sorot);
+      el?.classList.remove('tur-sorot');
+    };
   }, [langkah]);
 
   function tutup() {
@@ -39,10 +52,16 @@ export default function Tour({ email }) {
   if (!langkah) return null;
   const akhir = i === LANGKAH.length - 1;
   return (
-    <div className="tur" role="dialog" aria-label="Panduan penggunaan">
+    <div className="tur" role="dialog" aria-label="Panduan penggunaan"
+      onKeyDown={(event) => { if (event.key === 'Escape') tutup(); }}>
       <p className="tur-hitung">Panduan {i + 1} dari {LANGKAH.length}</p>
-      <h2>{langkah.judul}</h2>
+      <h2 ref={judul} tabIndex={-1}>{langkah.judul}</h2>
       <p>{langkah.teks}</p>
+      {langkah.to && (
+        <Link className="tur-pintasan" to={langkah.to} onClick={tutup}>
+          Buka {langkah.to === '/profil' ? 'Profil' : langkah.judul}
+        </Link>
+      )}
       <div className="tur-titik" aria-hidden="true">{LANGKAH.map((_, n) => <span key={n} className={n === i ? 'aktif' : ''} />)}</div>
       <div className="tur-aksi">
         <button type="button" className="aksi-kecil" onClick={tutup}>{akhir ? 'Tutup' : 'Lewati'}</button>

@@ -5,14 +5,15 @@ function kontrolDialog(panel) {
     .filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
 }
 
-export default function Dialog({ judul, children, onTutup, lebar = 460, sibuk = false }) {
+export function useFokusDialog({ aktif = true, onTutup, sibuk = false, pemicu, awal }) {
   const dialog = useRef(null);
-  const pemicu = useRef(null);
+  const sebelumnya = useRef(null);
 
   useLayoutEffect(() => {
+    if (!aktif) return undefined;
     const panel = dialog.current;
-    if (!panel.contains(document.activeElement)) pemicu.current = document.activeElement;
-    const fokusAwal = () => (kontrolDialog(panel)[0] ?? panel).focus();
+    if (!panel.contains(document.activeElement)) sebelumnya.current = pemicu?.current ?? document.activeElement;
+    const fokusAwal = () => (awal?.current ?? kontrolDialog(panel)[0] ?? panel).focus();
     const jagaFokus = (event) => {
       if (!panel.contains(event.target)) fokusAwal();
     };
@@ -21,8 +22,8 @@ export default function Dialog({ judul, children, onTutup, lebar = 460, sibuk = 
     return () => {
       document.removeEventListener('focusin', jagaFokus);
       requestAnimationFrame(() => {
-        if (document.activeElement !== document.body) return;
-        const tombol = pemicu.current;
+        if (document.activeElement !== document.body && !panel.contains(document.activeElement)) return;
+        const tombol = sebelumnya.current;
         if (tombol?.isConnected && tombol !== document.body && !tombol.disabled) tombol.focus({ preventScroll: true });
         if (document.activeElement !== document.body) return;
         const judulHalaman = document.querySelector('main h1');
@@ -32,17 +33,19 @@ export default function Dialog({ judul, children, onTutup, lebar = 460, sibuk = 
         }
       });
     };
-  }, []);
+  }, [aktif, awal, pemicu]);
 
   useLayoutEffect(() => {
     const panel = dialog.current;
+    if (!aktif) return;
     if (sibuk) panel.focus();
     else if (document.activeElement === panel || !panel.contains(document.activeElement)) {
       (kontrolDialog(panel)[0] ?? panel).focus();
     }
-  }, [sibuk]);
+  }, [aktif, sibuk]);
 
   function navigasi(event) {
+    if (!aktif) return;
     if (event.key === 'Escape' && !sibuk) onTutup();
     if (event.key !== 'Tab') return;
     const tombol = kontrolDialog(dialog.current);
@@ -54,6 +57,11 @@ export default function Dialog({ judul, children, onTutup, lebar = 460, sibuk = 
     }
   }
 
+  return { dialog, navigasi };
+}
+
+export default function Dialog({ judul, children, onTutup, lebar = 460, sibuk = false }) {
+  const { dialog, navigasi } = useFokusDialog({ onTutup, sibuk });
   return (
     <div className="dialog-latar" onMouseDown={(e) => !sibuk && e.target === e.currentTarget && onTutup()}>
       <div ref={dialog} tabIndex={-1} className="dialog" role="dialog" aria-modal="true" aria-label={judul}

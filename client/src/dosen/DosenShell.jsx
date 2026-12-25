@@ -9,9 +9,13 @@ import Notifikasi from '../admin/Notifikasi.jsx';
 import '../admin/admin.css';
 
 const menu = [
-  ['/dosen', 'Dashboard', 'nav-dashboard', true],
-  ['/dosen/bimbingan', 'Mahasiswa Bimbingan', 'nav-profil'],
-  ['/dosen/monitoring', 'Monitoring Magang', 'nav-dokumen'],
+  { judul: 'Bimbingan', tautan: [
+    ['/dosen/bimbingan', 'Mahasiswa Bimbingan', 'akun'],
+  ] },
+  { judul: 'Pemeriksaan', tautan: [
+    ['/dosen/monitoring', 'Monitoring Magang', 'monitoring'],
+    ['/dosen/riwayat', 'Riwayat Monitoring', 'riwayat'],
+  ] },
 ];
 
 export default function DosenShell() {
@@ -29,6 +33,7 @@ function Isi() {
   const { data: periode } = useApi('/publik/periode');
   return (
     <Kerangka
+      peran="Dosen Pendamping"
       menu={menu}
       beranda="/dosen"
       profil="/dosen/profil"

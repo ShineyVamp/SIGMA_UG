@@ -1,19 +1,24 @@
 // Kerangka aplikasi bersama semua peran (sidebar + header). Tiap peran memberi menu dan identitasnya sendiri:
 // mahasiswa/MahasiswaShell.jsx, admin/AdminShell.jsx, dosen/DosenShell.jsx.
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { icon, logo } from '../assets';
+import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
+import { logo } from '../assets';
+import { useFokusDialog } from './Dialog.jsx';
+import IkonMenu from './IkonMenu.jsx';
 import { api } from '../api';
 import { keluar, useKeluarOtomatis } from '../auth/sesi';
 import Maskot from './Maskot.jsx';
 import './shell.css';
 
-function NavItem({ to, label, ikon, end, onKlik }) {
+function NavItem({ to, label, ikon, end = false, alias, onKlik }) {
+  const { pathname } = useLocation();
+  const aktif = matchPath({ path: to, end }, pathname) || (alias && matchPath(alias, pathname));
   return (
-    <NavLink to={to} end={end} onClick={onKlik} className={({ isActive }) => `nav-link${isActive ? ' aktif' : ''}`}>
-      <img src={icon(ikon)} alt="" width="20" height="20" />
+    <Link to={to} onClick={onKlik} className={`nav-link${aktif ? ' aktif' : ''}`}
+      aria-current={aktif ? 'page' : undefined}>
+      <IkonMenu nama={ikon} />
       {label}
-    </NavLink>
+    </Link>
   );
 }
 
@@ -57,9 +62,7 @@ function UserMenu({ nama, sub, profil, avatar }) {
   );
 }
 
-// menu: [[alamat, label, ikon, end?]]; profil: alamat halaman profil (opsional, ikut tampil di sidebar bawah);
-// maskot: pose maskot di ruang kosong sidebar ('jas' | 'laptop' | 'papan', opsional); avatar: inisial bulat di samping nama (opsional); lonceng: elemen notifikasi (opsional, mis. admin/Notifikasi.jsx).
-export default function Kerangka({ menu, beranda, chip, nama, sub, profil, avatar, lonceng, maskot, children }) {
+export default function Kerangka({ peran, menu, beranda, chip, nama, sub, profil, avatar, lonceng, maskot, children }) {
   useKeluarOtomatis(30); // NFR-02
   // Denyut: selama halaman terbuka, server tahu perangkat ini masih memegang akun (perangkat lain ditolak). Tutup tanpa keluar = akun bebas setelah 5 menit.
   useEffect(() => {
@@ -70,43 +73,71 @@ export default function Kerangka({ menu, beranda, chip, nama, sub, profil, avata
   const { pathname } = useLocation();
   const [menuTerbuka, setMenuTerbuka] = useState(false);
 
+  const pemicu = useRef(null);
+  const tutup = useRef(null);
+  const tutupDrawer = () => setMenuTerbuka(false);
+  const { dialog, navigasi } = useFokusDialog({
+    aktif: menuTerbuka, onTutup: tutupDrawer, pemicu, awal: tutup,
+  });
+
   useEffect(() => { setMenuTerbuka(false); }, [pathname]);
   useEffect(() => {
+    if (!menuTerbuka && window.matchMedia('(max-width: 900px)').matches) return;
+    const menuAktif = dialog.current.querySelector('[aria-current="page"]');
+    menuAktif?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [pathname, menuTerbuka, dialog]);
+  useEffect(() => {
     if (!menuTerbuka) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') setMenuTerbuka(false); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    const layar = window.matchMedia('(max-width: 900px)');
+    const sesuaikan = () => { if (!layar.matches) setMenuTerbuka(false); };
+    layar.addEventListener('change', sesuaikan);
+    return () => layar.removeEventListener('change', sesuaikan);
   }, [menuTerbuka]);
-
-  const tutupDrawer = () => setMenuTerbuka(false);
 
   return (
     <div className="shell">
       {menuTerbuka && <div className="drawer-latar" aria-hidden="true" onClick={tutupDrawer} />}
-      <aside className={`aside${menuTerbuka ? ' terbuka' : ''}`}>
+      <aside id="menu-utama" ref={dialog} onKeyDown={navigasi} tabIndex={-1}
+        role={menuTerbuka ? 'dialog' : undefined} aria-modal={menuTerbuka || undefined}
+        aria-label={`Menu ${peran}`} className={`aside${menuTerbuka ? ' terbuka' : ''}`}>
         <div className="aside-atas">
           <Link to={beranda} className="brand" onClick={tutupDrawer}>
             <img src={logo} alt="" width="44" height="44" />
-            SIGMA UG
+            <span>SIGMA UG<small>{peran}</small></span>
           </Link>
-          <button type="button" className="drawer-tutup" aria-label="Tutup menu navigasi" onClick={tutupDrawer}>
+          <button type="button" ref={tutup} className="drawer-tutup" aria-label="Tutup menu navigasi" onClick={tutupDrawer}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
           </button>
         </div>
-        {menu.map(([to, label, ikon, end]) => <NavItem key={to} to={to} label={label} ikon={ikon} end={end} onKlik={tutupDrawer} />)}
+        <nav className="nav-utama" aria-label={`Navigasi ${peran}`}>
+          {profil && <NavItem to={beranda} label="Dashboard" ikon="dashboard" end onKlik={tutupDrawer} />}
+          {menu.map(({ judul, tautan }) => (
+            <div className="nav-kelompok" key={judul}>
+              <h2>{judul}</h2>
+              {tautan.map(([to, label, ikon, alias]) => (
+                <NavItem key={to} to={to} label={label} ikon={ikon} alias={alias} onKlik={tutupDrawer} />
+              ))}
+            </div>
+          ))}
+        </nav>
         {maskot ? <div className="aside-maskot"><Maskot pose={maskot} className="maskot-samping" /></div> : <span className="spacer" />}
-        {profil && <NavItem to={profil} label="Profil" ikon="nav-profil" onKlik={tutupDrawer} />}
-        <button className="nav-link" onClick={async () => { tutupDrawer(); await keluar(); navigate('/'); }}>
-          <img src={icon('nav-keluar')} alt="" width="20" height="20" />
-          Keluar
-        </button>
+        <div className="nav-akun">
+          {profil && <NavItem to={profil} label="Profil" ikon="profil" onKlik={tutupDrawer} />}
+          <button className="nav-link" onClick={async () => { tutupDrawer(); await keluar(); navigate('/'); }}>
+            <IkonMenu nama="keluar" />
+            Keluar
+          </button>
+        </div>
       </aside>
-      <div className="kolom">
+      <div className="kolom" inert={menuTerbuka ? '' : undefined}>
         <header className="header">
           <div className="header-kiri">
             <button
               type="button"
               className="burger-btn"
+              ref={pemicu}
+              aria-controls="menu-utama"
+              aria-haspopup="dialog"
               aria-label="Buka menu navigasi"
               aria-expanded={menuTerbuka}
               onClick={() => setMenuTerbuka(true)}
