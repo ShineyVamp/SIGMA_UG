@@ -4,7 +4,8 @@ import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — surat rekomendasi (FR-03, FR-04, FR-05).
 // Menyetujui pengajuan = surat langsung terbit (tidak ada langkah terbit terpisah). Daftar: cari, filter status, validasi massal (FR-04).
 // Detail: pemeriksaan per pengajuan (setujui, minta perbaikan, tolak) atau ringkasan pengajuan yang sudah disetujui.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { GagalMuat, Identitas, useTindakan } from './Tindakan.jsx';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, bukaBerkas, useAksi, useApi } from '../api';
 import UnduhBerkas from '../components/UnduhBerkas.jsx';
@@ -21,18 +22,31 @@ const DOKUMEN = [['rangkuman_nilai', 'Rangkuman nilai terakhir'], ['surat_izin_o
 // Pengajuan yang dikembalikan ke mahasiswa berstatus draft di server; di sini tampil sebagai "Perlu Perbaikan".
 const StatusRek = ({ p }) => (p.status === 'draft' ? <Badge nilai="draft" label="Perlu Perbaikan" /> : <Badge nilai={p.status} label={{ diajukan: 'Menunggu Pemeriksaan', diterbitkan: 'Disetujui' }[p.status]} />);
 
-function HasilMassal({ hasil, onTutup }) {
-  const gaya = { disetujui: 'ok', ditolak: 'tidak', dilewati: 'lewat' };
+const BATAS_VALIDASI = 200;
+
+function HasilMassal({ hasil, onTutup, detail }) {
+  const judul = useRef(null);
+  useEffect(() => { judul.current.focus(); }, [hasil]);
   return (
-    <div className="banner-info" role="status">
-      <strong>Hasil proses ({hasil.length} pengajuan)</strong>
-      <ul className="hasil-massal">
+    <section className="rek-hasil" aria-label="Hasil validasi">
+      <div className="admin-baris">
+        <h2 tabIndex={-1} ref={judul}>Hasil validasi</h2>
+        <button className="btn garis kecil" onClick={onTutup}>Tutup hasil</button>
+      </div>
+      <p role="status">{['disetujui', 'ditolak', 'dilewati'].map((k) => `${hasil.filter((h) => h.hasil === k).length} ${k}`).join(' · ')}</p>
+      <ul className="rek-tujuan">
         {hasil.map((h) => (
-          <li key={h.id} className={gaya[h.hasil]}>#{h.id} · {h.hasil}{h.nomor_surat ? ` (surat ${h.nomor_surat})` : ''}{h.alasan ? ` — ${h.alasan}` : ''}</li>
+          <li key={h.id}>
+            <Identitas mahasiswa={h.mahasiswa} perusahaan={h.nama_perusahaan} />
+            <Badge nilai={h.hasil} label={h.hasil === 'dilewati' ? 'Dilewati' : undefined} />
+            <p>{h.nomor_surat ? `Nomor surat ${h.nomor_surat}` : h.alasan}</p>
+            <Link className="admin-tautan" to={`/admin/rekomendasi/${h.id}`} {...detail(`hasil-${h.id}`)}>
+              Lihat pengajuan {h.nomor}
+            </Link>
+          </li>
         ))}
       </ul>
-      <button type="button" className="aksi-kecil" onClick={onTutup}>Tutup</button>
-    </div>
+    </section>
   );
 }
 
@@ -40,95 +54,145 @@ export function DaftarRekomendasi() {
   const [params, setParams] = useSearchParams();
   const status = FILTER.some(([k]) => k === params.get('status')) ? params.get('status') : 'semua';
   const [{ cari }, saringDaftar] = useFilterDaftar({ cari: '' });
-  const { data, error, muat } = useApi(`/admin/rekomendasi?status=${status}&q=${encodeURIComponent(cari)}`);
+  const { data, error, muat, memuat } = useApi(`/admin/rekomendasi?status=${status}&q=${encodeURIComponent(cari)}`);
   const detail = useDetailDaftar(data);
-  const [pilih, setPilih] = useState(new Set());
   const [hasil, setHasil] = useState(null);
-  const [konfirmasi, setKonfirmasi] = useState(false);
-  const { sibuk, galat, jalan } = useAksi(muat);
-
-  const ganti = (k) => { setParams({ status: k }, { state: { filter: { cari } } }); setPilih(new Set()); setHasil(null); };
-  const ids = [...pilih];
-  const bisaDipilih = (p) => p.status === 'diajukan';
-  const centang = (id) => setPilih((s) => { const b = new Set(s); if (b.has(id)) b.delete(id); else b.add(id); return b; });
-  const dapatDipilih = data?.filter(bisaDipilih) ?? [];
-  const semua = dapatDipilih.length > 0 && dapatDipilih.every((p) => pilih.has(p.id));
-  const proses = () => jalan(async () => { const h = (await api('/admin/rekomendasi/validasi', { method: 'POST', body: { ids } })).hasil; setHasil(h); setPilih(new Set()); setKonfirmasi(false); return h; },
-    (h) => ({ judul: 'Validasi selesai', teks: ['disetujui', 'ditolak', 'dilewati'].map((k) => `${h.filter((x) => x.hasil === k).length} ${k}`).join(', ') }));
+  const pencarian = useRef(null);
+  const saring = (nilai, kata) => setParams({ status: nilai }, { state: { filter: { cari: kata } } });
 
   return (
-    <div className="halaman admin-lebar">
-      <header className="halaman-kepala masuk">
+    <div className="halaman admin-lebar kerja-admin rek-antrean">
+      <header className="halaman-kepala">
         <div>
-          <h1 className="judul">Pengajuan Surat Rekomendasi</h1>
-          <p className="sub">Periksa pengajuan mahasiswa. Pengajuan yang disetujui langsung diterbitkan suratnya. Pilih beberapa baris untuk memvalidasi sekaligus.</p>
+          <h1>Pengajuan Surat Rekomendasi</h1>
+          <p className="sub">Periksa satu pengajuan atau pilih beberapa untuk divalidasi. Surat langsung terbit saat pengajuan disetujui.</p>
         </div>
-        <div className="aksi-keputusan" style={{ marginTop: 0 }}>
+        <div className="admin-aksi">
           <Link to="/admin/kategori-perusahaan" className="btn garis kecil">Kategori Perusahaan</Link>
-          <Link to="/admin/template-surat?jenis=rekomendasi" className="btn garis kecil">Template Surat</Link>
+          <Link to="/admin/template-surat?jenis=rekomendasi" className="btn garis kecil">Templat Surat</Link>
         </div>
       </header>
+      {hasil && <HasilMassal hasil={hasil} detail={detail} onTutup={() => { setHasil(null); pencarian.current.focus(); }} />}
+      <div className="admin-filter">
+        <label>Cari pengajuan
+          <input ref={pencarian} type="search" placeholder="Nama, NPM, atau perusahaan" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
+        </label>
+        <label>Status pengajuan
+          <select value={status} onChange={(e) => saring(e.target.value, cari)}>
+            {FILTER.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        </label>
+        {data && !error && <span className="admin-redup" role="status">{data.length} pengajuan</span>}
+      </div>
+      {error ? <GagalMuat judul="Daftar pengajuan gagal dimuat." muat={muat} memuat={memuat} /> : !data ? <Muat /> : data.length === 0 ? (
+        <div className="admin-kosong">
+          <p>{cari || status !== 'semua' ? 'Tidak ada pengajuan yang cocok.' : 'Belum ada pengajuan surat rekomendasi.'}</p>
+          {(cari || status !== 'semua') && <button className="btn garis" onClick={() => saring('semua', '')}>Hapus filter</button>}
+        </div>
+      ) : (
+        <AntreanRekomendasi key={`${status}:${cari}`} data={data} detail={detail} muat={muat} setHasil={setHasil} />
+      )}
+    </div>
+  );
+}
 
-      {hasil && <HasilMassal hasil={hasil} onTutup={() => setHasil(null)} />}
-      {galat && <p className="banner-galat" role="alert">{galat}</p>}
-      {ids.length > 0 && (
-        <div className="bar-aksi">
-          <span><strong>{ids.length}</strong> pengajuan dipilih</span>
-          <div className="kanan">
-            <button className="btn isi kecil" disabled={sibuk} onClick={() => setKonfirmasi(true)}>Validasi Terpilih</button>
-            <button className="btn garis kecil" onClick={() => setPilih(new Set())}>Batal</button>
+function AntreanRekomendasi({ data, detail, muat, setHasil }) {
+  const [pilih, setPilih] = useState(new Set());
+  const [konfirmasi, setKonfirmasi] = useState(false);
+  const { sibuk, galat, jalankan, hapusGalat } = useTindakan();
+  const tersedia = data.filter((p) => p.status === 'diajukan');
+  const sasaran = tersedia.filter((p) => pilih.has(p.id));
+  const semua = tersedia.length > 0 && tersedia.length === sasaran.length;
+  const terlaluBanyak = sasaran.length > BATAS_VALIDASI;
+
+  function centang(id) {
+    const baru = new Set(pilih);
+    if (baru.has(id)) baru.delete(id);
+    else baru.add(id);
+    setPilih(baru);
+  }
+
+  function proses() {
+    if (!sasaran.length || terlaluBanyak) return;
+    jalankan('validasi', async () => {
+      const ids = sasaran.map((p) => p.id);
+      const { hasil } = await api('/admin/rekomendasi/validasi', { method: 'POST', body: { ids } });
+      const identitas = new Map(sasaran.map((p) => [p.id, p]));
+      setHasil(hasil.map((h) => ({ ...identitas.get(h.id), ...h })));
+      setKonfirmasi(false);
+      setPilih(new Set());
+      await muat();
+    });
+  }
+
+  return (
+    <>
+      {sasaran.length > 0 && (
+        <div className="rek-pilihan">
+          <div>
+            <strong role="status">{sasaran.length} pengajuan dipilih</strong>
+            <p className="admin-redup">Mengubah pencarian atau status akan menghapus pilihan.</p>
+            {terlaluBanyak && <p className="pesan galat" role="alert">Pilih maksimal {BATAS_VALIDASI} pengajuan sekaligus.</p>}
+          </div>
+          <div className="admin-aksi">
+            <button className="btn garis kecil" disabled={sibuk} onClick={() => setPilih(new Set())}>Batal</button>
+            <button className="btn isi kecil" disabled={sibuk || terlaluBanyak} onClick={() => { hapusGalat(); setKonfirmasi(true); }}>Validasi Terpilih</button>
           </div>
         </div>
       )}
-
-      <section className="kartu">
-        <div className="alat-tabel">
-          <input type="search" placeholder="Cari nama, NPM, atau perusahaan…" aria-label="Cari pengajuan" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
-          <select aria-label="Status pengajuan" value={status} onChange={(e) => ganti(e.target.value)}>
-            {FILTER.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-          </select>
-        </div>
-        {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
-          <p className="kosong">Tidak ada pengajuan yang cocok.</p>
-        ) : (
-          <Tabel>
-            <table className="tabel-admin">
-              <thead>
-                <tr>
-                  <th>{dapatDipilih.length > 0 && <input type="checkbox" aria-label="Pilih semua" checked={semua} onChange={() => setPilih(semua ? new Set() : new Set(dapatDipilih.map((p) => p.id)))} />}</th>
-                  <th>No</th><th>Nama Mahasiswa</th><th>NPM</th><th>Program Studi</th><th>Perusahaan Tujuan</th><th>Tanggal Pengajuan</th><th>Status</th><th><span className="sr">Aksi</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((p, i) => (
-                  <tr key={p.id} className={pilih.has(p.id) ? 'dipilih' : ''}>
-                    <td>{bisaDipilih(p) && <input type="checkbox" aria-label={`Pilih ${p.mahasiswa.nama}`} checked={pilih.has(p.id)} onChange={() => centang(p.id)} />}</td>
-                    <td>{i + 1}</td>
-                    <td>{p.mahasiswa.nama}</td>
-                    <td>{p.mahasiswa.npm}</td>
-                    <td>Sistem Informasi</td>
-                    <td>{p.nama_perusahaan}</td>
-                    <td>{tanggalAngka(p.diajukan_pada)}</td>
-                    <td><StatusRek p={p} /></td>
-                    <td><Link className="btn garis kecil" to={`/admin/rekomendasi/${p.id}`} {...detail(`baris-${p.id}`)}>{p.status === 'diajukan' ? 'Periksa' : p.status === 'diterbitkan' ? 'Lihat Surat' : 'Detail'}</Link></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Tabel>
-        )}
-      </section>
-
-      {konfirmasi && (
-        <Dialog judul="Validasi Pengajuan Terpilih?" onTutup={() => setKonfirmasi(false)}>
-          <p className="isi">Pengajuan yang memenuhi syarat langsung disetujui dan suratnya diterbitkan. Yang tidak memenuhi syarat ditolak beserta alasannya. Pengajuan dengan data diri belum diverifikasi dilewati.</p>
+      <Tabel>
+        <table className="tabel-admin" aria-label="Pengajuan surat rekomendasi">
+          <thead>
+            <tr>
+              <th>{tersedia.length > 0 && (
+                <input type="checkbox" aria-label="Pilih semua pengajuan yang menunggu pemeriksaan" checked={semua} disabled={sibuk}
+                  ref={(el) => { if (el) el.indeterminate = sasaran.length > 0 && !semua; }}
+                  onChange={() => setPilih(new Set(semua ? [] : tersedia.map((p) => p.id)))} />
+              )}</th>
+              <th>No</th><th>Mahasiswa Sistem Informasi</th><th>Perusahaan tujuan</th><th>Diajukan</th><th>Status</th><th><span className="sr">Aksi</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((p, i) => (
+              <tr key={p.id} className={pilih.has(p.id) ? 'dipilih' : ''}>
+                <td>{p.status === 'diajukan' && <input type="checkbox" disabled={sibuk} aria-label={`Pilih ${p.mahasiswa.nama}, ${p.mahasiswa.npm}, ${p.nomor}`} checked={pilih.has(p.id)} onChange={() => centang(p.id)} />}</td>
+                <td>{i + 1}</td>
+                <td><Identitas mahasiswa={p.mahasiswa} /></td>
+                <td>{p.nama_perusahaan}<small>{p.nomor}</small></td>
+                <td>{tanggalAngka(p.diajukan_pada)}</td>
+                <td><StatusRek p={p} /></td>
+                <td>
+                  <Link className="btn garis kecil" to={`/admin/rekomendasi/${p.id}`} {...detail(`baris-${p.id}`)}>
+                    {p.status === 'diajukan' ? 'Periksa' : p.status === 'diterbitkan' ? 'Lihat Surat' : 'Detail'}
+                    <span className="sr"> {p.mahasiswa.nama}, {p.mahasiswa.npm}</span>
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Tabel>
+      {konfirmasi && sasaran.length > 0 && (
+        <Dialog judul={`Validasi ${sasaran.length} pengajuan?`} lebar={560} sibuk={sibuk} onTutup={() => setKonfirmasi(false)}>
+          <p className="isi">Surat langsung terbit bagi yang memenuhi syarat. Pengajuan yang tidak memenuhi syarat ditolak beserta alasannya. Data diri yang belum diverifikasi akan dilewati.</p>
+          <ul className="rek-tujuan" aria-label="Penerima validasi" tabIndex={0}>
+            {sasaran.map((p) => (
+              <li key={p.id}>
+                <Identitas mahasiswa={p.mahasiswa} perusahaan={p.nama_perusahaan} />
+                <span className="admin-redup">{p.nomor}</span>
+              </li>
+            ))}
+          </ul>
+          {galat && <p className="pesan galat" role="alert">{galat}</p>}
           <div className="dialog-aksi">
-            <button className="btn garis" onClick={() => setKonfirmasi(false)}>Batal</button>
-            <button className="btn isi" disabled={sibuk} onClick={proses}>{sibuk ? 'Memproses…' : `Validasi ${ids.length} Pengajuan`}</button>
+            <button className="btn garis" disabled={sibuk} onClick={() => setKonfirmasi(false)}>Batal</button>
+            <button className="btn isi" disabled={sibuk || terlaluBanyak} onClick={proses}>
+              {sibuk ? 'Memproses…' : `Validasi ${sasaran.length} Pengajuan`}
+            </button>
           </div>
         </Dialog>
       )}
-    </div>
+    </>
   );
 }
 
