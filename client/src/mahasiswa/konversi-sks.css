@@ -94,3 +94,29 @@
 .sks .dialog { min-width: 0; max-height: 90dvh; overscroll-behavior: contain; }
 .sks .dialog .isi, .sks .dialog .pesan { margin-top: 12px; }
 .sks .dialog .dialog-aksi { flex-wrap: wrap; }
+
+.sks-riwayat > * + *, .sks-hasil > * + * { margin-top: 16px; }
+.sks-riwayat + .sks-riwayat { margin-top: 8px; }
+.sks-riwayat td small { display: block; color: var(--violet-39); font-size: 13px; font-weight: 400; }
+.sks-riwayat .sks-aksi { gap: 4px 12px; }
+.sks-riwayat td:last-child { max-width: 260px; }
+.sks-riwayat .sks-link { overflow-wrap: normal; }
+.sks-riwayat .badge { max-width: 100%; }
+.sks-riwayat .tabel-wrap th { white-space: normal; overflow-wrap: normal; }
+.sks-rincian { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(24px, 4vw, 60px); }
+.sks-rincian .sks-keterangan { margin-top: 4px; }
+.sks-hasil { padding-top: 24px; border-top: 2px solid var(--violet-33); }
+.sks-hasil h2 { scroll-margin-top: 40px; }
+.sks-hasil .sks-keterangan { max-width: 64ch; }
+@container tabel (width > 42rem) {
+  .sks-riwayat td:is(:first-child, :last-child) { min-width: 145px; }
+  .sks-riwayat td[data-kolom="Tanggal"], .sks-riwayat td[data-kolom="Disetujui"] { white-space: nowrap; }
+}
+@container tabel (42rem < width < 60rem) {
+  .sks-riwayat .tabel-wrap :is(th, td) { padding-inline: 7px; }
+  .sks-riwayat td[data-kolom="Posisi"] { min-width: 124px; }
+}
+@media (max-width: 800px) {
+  .sks-rincian { grid-template-columns: minmax(0,1fr); }
+  .sks-riwayat td:last-child { max-width: 100%; }
+}
