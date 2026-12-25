@@ -1,31 +1,34 @@
-// HALAMAN PUBLIK (tanpa login). Dasar visual dari Figma "Landing Page", disesuaikan untuk web:
-// ukuran fluid, header menempel, hero beranimasi, dan beberapa seksi tambahan.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { icon, logo } from '../assets';
 import Maskot from '../components/Maskot.jsx';
-import { Partikel } from './MaskotHero.jsx';
+import MaskotHero from './MaskotHero.jsx';
 import { useApi } from '../api';
 import { labelBulan, rentang, rentangOpsional, sisaHari, tanggalPanjang } from '../format';
 import './landing.css';
+
+const navigasi = [
+  ['periode', 'Periode Magang'],
+  ['tahapan', 'Tahapan'],
+  ['syarat', 'Syarat'],
+  ['tanya', 'Tanya Jawab'],
+];
 
 const kartuPeriode = {
   pengajuan: {
     judul: 'Periode Pengajuan Surat Permohonan Magang',
     isi: 'Mahasiswa dapat mengajukan surat permohonan magang kepada Program Studi sesuai dengan ketentuan yang berlaku.',
-    warna: 'ungu',
   },
   konversi: {
     judul: 'Periode Pengajuan Konversi Mata Kuliah Magang',
     isi: 'Mahasiswa yang telah diterima magang dapat mengajukan konversi SKS.',
-    warna: 'kuning',
   },
 };
 
 const statusPeriode = {
-  dibuka: ['Sedang dibuka', 'dibuka', 'dot-green'],
-  akan_dibuka: ['Akan dibuka', 'akan', 'dot-grey'],
-  ditutup: ['Ditutup', 'akan', 'dot-grey'],
+  dibuka: 'Sedang dibuka',
+  akan_dibuka: 'Akan dibuka',
+  ditutup: 'Ditutup',
 };
 
 const langkah = [
@@ -36,7 +39,6 @@ const langkah = [
   ['step-reg', 'Konversi SKS', 'Pantau hasil konversi dan unduh surat final.'],
 ];
 
-// Syarat mengikuti BR-02 dan BR-03 pada SRS.
 const syarat = (tahunAkademik) => [
   'Mahasiswa aktif semester 5 atau lebih',
   tahunAkademik ? `Aktif di semester ${tahunAkademik}` : 'Aktif pada semester berjalan',
@@ -54,14 +56,19 @@ const tanya = [
   ['Surat konversi perlu ditandatangani?', 'Ya. Surat konversi diunduh dalam bentuk PDF, dicetak, lalu ditandatangani basah di luar sistem.'],
 ];
 
-// shortcut: daftar umum dari desain Figma, dipakai bila API periode belum terhubung/gagal. Data asli dari tabel kategori_perusahaan.
+// Daftar cadangan jika kategori dari API kosong.
 const MITRA_UMUM = ['Kementerian / Instansi Pemerintah', 'BUMN', 'Program MAGENTA', 'Perusahaan Terbuka (Tbk.)'];
 
 const kontak = { alamat: 'Kampus Depok, Universitas Gunadarma', telepon: '0821-2745-3186', email: 'esurket@gunadarma.ac.id' };
 
-function Merek({ kecil }) {
+function Merek({ onClick }) {
+  function kembaliKeAtas() {
+    onClick?.();
+    window.scrollTo({ top: 0 });
+  }
+
   return (
-    <Link to="/" className={`merek${kecil ? ' kecil' : ''}`}>
+    <Link to="/" className="merek" onClick={kembaliKeAtas}>
       <img src={logo} alt="" width="48" height="48" />
       <span>
         <span className="merek-nama">SIGMA</span>
@@ -71,235 +78,380 @@ function Merek({ kecil }) {
   );
 }
 
-function KartuPeriode({ j }) {
-  const k = kartuPeriode[j.jenis];
-  const [label, kelas, dot] = statusPeriode[j.status];
-  const sisa = j.status === 'dibuka' ? sisaHari(j.tutup) : null;
+function Header() {
+  const [terbuka, setTerbuka] = useState(false);
+  const [menempel, setMenempel] = useState(false);
+  const [aktif, setAktif] = useState('');
+  const header = useRef(null);
+  const tombolMenu = useRef(null);
+
+  useEffect(() => {
+    const bagian = navigasi.map(([id]) => document.getElementById(id));
+    function perbarui() {
+      const batas = Math.max(header.current.offsetHeight + 24, window.innerHeight / 4);
+      const akhir = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      const terlihat = akhir ? bagian.at(-1) : bagian.find((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return top <= batas && bottom > batas;
+      });
+      setMenempel(window.scrollY > 8);
+      setAktif(terlihat?.id ?? '');
+    }
+
+    const ukuran = 'ResizeObserver' in window ? new ResizeObserver(perbarui) : null;
+    bagian.forEach((el) => ukuran?.observe(el));
+    window.addEventListener('scroll', perbarui, { passive: true });
+    window.addEventListener('resize', perbarui);
+    perbarui();
+    return () => {
+      ukuran?.disconnect();
+      window.removeEventListener('scroll', perbarui);
+      window.removeEventListener('resize', perbarui);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!terbuka) return;
+    const desktop = window.matchMedia('(min-width: 901px)');
+    const tutup = () => setTerbuka(false);
+    const klikLuar = (e) => {
+      if (!header.current.contains(e.target)) tutup();
+    };
+    const escape = (e) => {
+      if (e.key === 'Escape') {
+        tutup();
+        tombolMenu.current.focus();
+      }
+    };
+    desktop.addEventListener('change', tutup);
+    document.addEventListener('pointerdown', klikLuar);
+    document.addEventListener('keydown', escape);
+    return () => {
+      desktop.removeEventListener('change', tutup);
+      document.removeEventListener('pointerdown', klikLuar);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [terbuka]);
+
   return (
-    <article className={`kartu-periode reveal ${k.warna}`}>
-      <div className="kartu-atas">
-        <span className="pil-bulan">{labelBulan(j.buka, j.tutup)}</span>
-        {sisa !== null && <span className="sisa">{sisa} hari lagi</span>}
+    <header
+      ref={header}
+      className={`lp-header${menempel || terbuka ? ' menempel' : ''}`}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setTerbuka(false); }}
+    >
+      <div className="wrap lp-header-isi">
+        <Merek onClick={() => setTerbuka(false)} />
+        <button
+          ref={tombolMenu}
+          className="tombol-menu"
+          type="button"
+          aria-label={terbuka ? 'Tutup navigasi' : 'Buka navigasi'}
+          aria-expanded={terbuka}
+          aria-controls="menu-utama"
+          onClick={() => setTerbuka(!terbuka)}
+        >
+          <span /><span /><span />
+        </button>
+        <nav id="menu-utama" className={terbuka ? 'terbuka' : ''} aria-label="Navigasi utama">
+          {navigasi.map(([id, judul]) => (
+            <a key={id} href={`#${id}`} aria-current={aktif === id ? 'location' : undefined} onClick={() => setTerbuka(false)}>
+              {judul}
+            </a>
+          ))}
+        </nav>
+        <Link to="/masuk" className="btn-masuk">Masuk</Link>
       </div>
-      <h3>{k.judul}</h3>
-      <p>{k.isi}</p>
+    </header>
+  );
+}
+
+function KartuPeriode({ jadwal }) {
+  const { jenis, buka, tutup, status } = jadwal;
+  const { judul, isi } = kartuPeriode[jenis];
+  return (
+    <article className="kartu-periode">
+      <div className="kartu-atas">
+        <span className="bulan">{labelBulan(buka, tutup)}</span>
+        <span className={`status-periode ${status}`}>{statusPeriode[status]}</span>
+      </div>
+      <h3>{judul}</h3>
+      <p>{isi}</p>
       <div className="kartu-kaki">
-        <img src={icon('calendar')} alt="" width="22" height="22" />
-        <span>{rentang(j.buka, j.tutup)}</span>
-        <span className={`status ${kelas}`}>
-          <img src={icon(dot)} alt="" width="22" height="22" />
-          {label}
-        </span>
+        <strong><img src={icon('calendar')} alt="" width="20" height="20" />{rentang(buka, tutup)}</strong>
+        {status === 'dibuka' && <span>{sisaHari(tutup)} hari lagi</span>}
       </div>
     </article>
   );
 }
 
-// Ilustrasi hero: maskot beranimasi dikelilingi cincin partikel interaktif (tanpa teks atau data apa pun).
-function VisualHero() {
+function Hero() {
   return (
-    <div className="visual">
-      <Partikel />
-      <span className="orb-kecil" aria-hidden="true" />
-      <span className="cincin" aria-hidden="true" />
-      <span className="kilau k1" aria-hidden="true">✦</span>
-      <span className="kilau k2" aria-hidden="true">✦</span>
-      <span className="kilau k3" aria-hidden="true">✦</span>
-      <Maskot pose="jas" className="maskot-hero" />
-    </div>
+    <section className="hero" aria-labelledby="judul-hero">
+      <div className="hero-isi">
+        <div className="wrap hero-teks">
+          <h1 id="judul-hero">Program <span>Magang Akademik</span></h1>
+          <p className="hero-lead">
+            SIGMA UG menginformasikan syarat mahasiswa, periode pengajuan surat permohonan magang, konfirmasi penerimaan, hingga konversi mata kuliah magang bagi seluruh mahasiswa Prodi Sistem Informasi.
+          </p>
+          <div className="hero-aksi">
+            <Link to="/masuk" className="btn-utama">
+              Ajukan Surat Rekomendasi
+              <img src={icon('arrow-right')} alt="" width="22" height="22" />
+            </Link>
+            <a href="#periode" className="btn-garis">
+              <img src={icon('calendar-lg')} alt="" width="20" height="20" />
+              Lihat Periode Magang
+            </a>
+          </div>
+          <ul className="hero-poin">
+            <li>Satu pintu</li>
+            <li>Surat terbit otomatis</li>
+            <li>Status bisa dipantau</li>
+          </ul>
+        </div>
+        <MaskotHero />
+      </div>
+    </section>
   );
 }
 
-export default function Landing() {
-  const { data: periode, error: galatPeriode } = useApi('/publik/periode');
-  const [menempel, setMenempel] = useState(false);
-
-  useEffect(() => {
-    const gulir = () => setMenempel(window.scrollY > 8);
-    gulir();
-    window.addEventListener('scroll', gulir, { passive: true });
-    return () => window.removeEventListener('scroll', gulir);
-  }, []);
-
-  // Elemen .reveal muncul halus saat masuk layar; tanpa IntersectionObserver langsung tampil.
-  useEffect(() => {
-    const el = document.querySelectorAll('.lp .reveal:not(.tampil)');
-    if (!('IntersectionObserver' in window)) return el.forEach((e) => e.classList.add('tampil'));
-    const io = new IntersectionObserver((hasil) => hasil.forEach((h) => {
-      if (h.isIntersecting) { h.target.classList.add('tampil'); io.unobserve(h.target); }
-    }), { threshold: 0.15 });
-    el.forEach((e) => io.observe(e));
-    return () => io.disconnect();
-  }, [periode]);
+function JadwalRinci({ periode }) {
+  const { tgl_pengumuman, tgl_mulai_pelaksanaan, tgl_selesai_pelaksanaan, tgl_buka_dokumen, batas_laporan } = periode;
+  const pelaksanaan = tgl_mulai_pelaksanaan || tgl_selesai_pelaksanaan;
+  if (!tgl_pengumuman && !pelaksanaan && !batas_laporan) return null;
 
   return (
-    <div className="lp">
-      <header className={`lp-header${menempel ? ' menempel' : ''}`}>
-        <div className="wrap lp-header-isi">
-          <Merek />
-          <nav aria-label="Navigasi utama">
-            <a href="#periode">Periode Magang</a>
-            <a href="#tahapan">Tahapan</a>
-            <a href="#syarat">Syarat</a>
-            <a href="#tanya">Tanya Jawab</a>
-          </nav>
-          <Link to="/masuk" className="btn-masuk">Masuk</Link>
+    <dl className="jadwal-rinci">
+      {tgl_pengumuman && (
+        <div>
+          <dt>Pengumuman / Konfirmasi</dt>
+          <dd>{tanggalPanjang(tgl_pengumuman)}</dd>
         </div>
-      </header>
-
-      <section className="hero">
-        <div className="wrap hero-isi">
-          <div className="hero-teks">
-            <h1 className="masuk" style={{ '--urut': 1 }}>Program<br />Magang Akademik</h1>
-            <p className="hero-lead masuk" style={{ '--urut': 2 }}>
-              SIGMA UG menginformasikan syarat mahasiswa, periode pengajuan surat permohonan magang, konfirmasi penerimaan, hingga konversi mata kuliah magang bagi seluruh mahasiswa Prodi Sistem Informasi.
-            </p>
-            <div className="hero-aksi masuk" style={{ '--urut': 3 }}>
-              <Link to="/masuk" className="btn-utama">
-                Ajukan Surat Rekomendasi
-                <img src={icon('arrow-right')} alt="" width="22" height="22" />
-              </Link>
-              <a href="#periode" className="btn-garis">
-                <img src={icon('calendar-lg')} alt="" width="22" height="22" />
-                Lihat Periode Magang
-              </a>
-            </div>
-            <ul className="hero-poin masuk" style={{ '--urut': 4 }}>
-              <li>Satu pintu</li>
-              <li>Surat terbit otomatis</li>
-              <li>Status bisa dipantau</li>
-            </ul>
-          </div>
-          <VisualHero />
+      )}
+      {pelaksanaan && (
+        <div>
+          <dt>Pelaksanaan Magang</dt>
+          <dd>{rentangOpsional(tgl_mulai_pelaksanaan, tgl_selesai_pelaksanaan)}</dd>
         </div>
-      </section>
+      )}
+      {batas_laporan && (
+        <div>
+          <dt>Pengumpulan Laporan &amp; Sertifikat</dt>
+          <dd>{tgl_buka_dokumen ? rentang(tgl_buka_dokumen, batas_laporan) : `Maks. ${tanggalPanjang(batas_laporan)}`}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
 
-
-
-      <section id="periode" className="pengumuman">
-        <div className="wrap">
-          <h2 className="reveal"><img src={icon('announcement')} alt="" width="44" height="44" />Pengumuman Periode Magang</h2>
+function Pengumuman({ periode, galat }) {
+  const memuat = !periode && !galat;
+  return (
+    <section id="periode" className="pengumuman wrap" aria-busy={memuat}>
+      <h2>Pengumuman Periode Magang</h2>
+      {memuat && <div className="muat-periode" aria-label="Memuat periode magang" role="progressbar" />}
+      {periode?.tersedia && (
+        <>
           <div className="kartu-grid">
-            {periode?.tersedia && periode.jadwal.map((j) => <KartuPeriode key={j.jenis} j={j} />)}
-            {(galatPeriode || (periode && !periode.tersedia)) && (
-              <div className="belum-periode" role="status">
-                <span className="belum-ikon" aria-hidden="true">!</span>
-                <div>
-                  <strong>Belum ada pengumuman periode magang</strong>
-                  <p>
-                    {galatPeriode
-                      ? 'Informasi periode belum dapat dimuat saat ini. Silakan muat ulang halaman beberapa saat lagi.'
-                      : 'Program Studi belum mengumumkan jadwal pengajuan surat rekomendasi dan konversi SKS. Pengumuman akan tampil di sini begitu periode dibuka, jadi silakan cek kembali secara berkala.'}
-                  </p>
-                </div>
-              </div>
-            )}
+            {periode.jadwal.map((j) => <KartuPeriode key={j.jenis} jadwal={j} />)}
           </div>
-          {periode?.tersedia && (periode.tgl_pengumuman || periode.tgl_mulai_pelaksanaan || periode.tgl_selesai_pelaksanaan || periode.batas_laporan) && (
-            <div className="jadwal-rinci reveal">
-              {periode.tgl_pengumuman && (
-                <div>
-                  <small>Pengumuman / Konfirmasi</small>
-                  <strong>{tanggalPanjang(periode.tgl_pengumuman)}</strong>
-                </div>
-              )}
-              {(periode.tgl_mulai_pelaksanaan || periode.tgl_selesai_pelaksanaan) && (
-                <div>
-                  <small>Pelaksanaan Magang</small>
-                  <strong>{rentangOpsional(periode.tgl_mulai_pelaksanaan, periode.tgl_selesai_pelaksanaan)}</strong>
-                </div>
-              )}
-              {periode.batas_laporan && (
-                <div>
-                  <small>Pengumpulan Laporan &amp; Sertifikat</small>
-                  <strong>
-                    {periode.tgl_buka_dokumen ? rentang(periode.tgl_buka_dokumen, periode.batas_laporan) : `Maks. ${tanggalPanjang(periode.batas_laporan)}`}
-                  </strong>
-                </div>
-              )}
-            </div>
-          )}
+          <JadwalRinci periode={periode} />
+        </>
+      )}
+      {(galat || (periode && !periode.tersedia)) && (
+        <div className="belum-periode" role="status">
+          <img src={icon('announcement')} alt="" width="36" height="36" />
+          <div>
+            <strong>Belum ada pengumuman periode magang</strong>
+            <p>
+              {galat
+                ? 'Informasi periode belum dapat dimuat saat ini. Silakan muat ulang halaman beberapa saat lagi.'
+                : 'Program Studi belum mengumumkan jadwal pengajuan surat rekomendasi dan konversi SKS. Pengumuman akan tampil di sini begitu periode dibuka, jadi silakan cek kembali secara berkala.'}
+            </p>
+          </div>
         </div>
-      </section>
+      )}
+    </section>
+  );
+}
 
-      <section id="tahapan" className="tahapan wrap">
-        <h2 className="reveal">Tahapan Program Magang</h2>
-        <p className="tahapan-sub reveal">Lima langkah dari pengajuan surat sampai surat konversi di tangan Anda.</p>
-        <ol className="langkah">
+function gambarJalur(daftar, jalur) {
+  const radius = 24;
+  const batas = daftar.getBoundingClientRect();
+  const titik = Array.from(daftar.querySelectorAll('.tanda-langkah'), (ikon) => {
+    const kotak = ikon.getBoundingClientRect();
+    return { x: kotak.left - batas.left + kotak.width / 2, y: kotak.top - batas.top + kotak.height / 2 };
+  });
+
+  let garis = `M ${titik[0].x} ${titik[0].y}`;
+  for (let i = 1; i < titik.length; i++) {
+    const dari = titik[i - 1];
+    const ke = titik[i];
+    if (ke.y > dari.y + 1) {
+      // Belok di tepi luar agar garis tidak memotong teks.
+      const kanan = dari.x > batas.width / 2;
+      const tepi = kanan ? batas.width + 6 : -6;
+      const belok = tepi + (kanan ? -radius : radius);
+      garis += ` H ${belok} Q ${tepi} ${dari.y} ${tepi} ${dari.y + radius}`;
+      garis += ` V ${ke.y - radius} Q ${tepi} ${ke.y} ${belok} ${ke.y}`;
+    }
+    garis += ` H ${ke.x}`;
+  }
+  jalur.setAttribute('d', garis);
+}
+
+function Tahapan() {
+  const daftar = useRef(null);
+  const jalur = useRef(null);
+
+  useEffect(() => {
+    const perbarui = () => gambarJalur(daftar.current, jalur.current);
+    perbarui();
+    if (!('ResizeObserver' in window)) {
+      window.addEventListener('resize', perbarui);
+      return () => window.removeEventListener('resize', perbarui);
+    }
+    const ukuran = new ResizeObserver(perbarui);
+    for (const tahap of daftar.current.children) ukuran.observe(tahap);
+    return () => ukuran.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(([entri]) => {
+      if (entri.isIntersecting) {
+        entri.target.classList.add('tampil');
+        observer.disconnect();
+      }
+    });
+    observer.observe(jalur.current.ownerSVGElement);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <section id="tahapan" className="tahapan wrap">
+      <h2>Tahapan Program Magang</h2>
+      <p className="tahapan-sub">Lima langkah dari pengajuan surat sampai surat konversi di tangan Anda.</p>
+      <div className="alur">
+        <svg className="jalur" aria-hidden="true">
+          <path ref={jalur} pathLength="1" />
+        </svg>
+        <ol ref={daftar} className="langkah">
           {langkah.map(([ikon, judul, isi], i) => (
-            <li key={judul} className="reveal" style={{ '--urut': i }}>
-              <span className="lingkar"><img src={icon(ikon)} alt="" width="34" height="34" /></span>
-              <span className="nomor">{String(i + 1).padStart(2, '0')}</span>
+            <li key={judul}>
+              <div className="tanda-langkah">
+                <img src={icon(ikon)} alt="" width="32" height="32" />
+                <span>{String(i + 1).padStart(2, '0')}</span>
+              </div>
               <h3>{judul}</h3>
               <p>{isi}</p>
             </li>
           ))}
         </ol>
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      <section id="syarat" className="syarat">
-        <div className="wrap syarat-grid">
-          <div className="kartu-syarat reveal">
-            <p className="label">SYARAT MAHASISWA</p>
-            <h3>Yang diperlukan untuk mengikuti magang</h3>
-            <ul className="daftar-syarat">
-              {syarat(periode?.tahun_akademik).map((s) => <li key={s}><img src={icon('check')} alt="" width="30" height="30" />{s}</li>)}
-            </ul>
-          </div>
-          <div className="kartu-syarat reveal" style={{ '--urut': 1 }}>
-            <p className="label">MITRA MAGANG</p>
-            <h3>Jenis perusahaan penerima magang</h3>
-            <ul className="daftar-mitra">
-              {(periode?.kategori_diizinkan?.length ? periode.kategori_diizinkan : MITRA_UMUM).map((m) => <li key={m}><img src={icon('enterprise')} alt="" width="26" height="26" />{m}</li>)}
-            </ul>
-          </div>
+function Syarat({ periode }) {
+  const kategori = periode?.kategori_diizinkan;
+  const mitra = kategori?.length ? kategori : MITRA_UMUM;
+  return (
+    <section id="syarat" className="syarat">
+      <div className="wrap syarat-grid">
+        <div>
+          <h2>SYARAT MAHASISWA</h2>
+          <h3>Yang diperlukan untuk mengikuti magang</h3>
+          <ul className="daftar-syarat">
+            {syarat(periode?.tahun_akademik).map((s) => <li key={s}>{s}</li>)}
+          </ul>
         </div>
-      </section>
-
-      <section id="tanya" className="tanya wrap">
-        <h2 className="reveal">Pertanyaan yang sering diajukan</h2>
-        <div className="tanya-daftar reveal">
-          {tanya.map(([q, a]) => (
-            <details key={q}>
-              <summary>{q}</summary>
-              <p>{a}</p>
-            </details>
-          ))}
+        <div>
+          <h2>MITRA MAGANG</h2>
+          <h3>Jenis perusahaan penerima magang</h3>
+          <ul className="daftar-mitra">
+            {mitra.map((nama) => <li key={nama}><img src={icon('enterprise')} alt="" width="22" height="22" />{nama}</li>)}
+          </ul>
         </div>
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      <section className="ajakan wrap reveal">
+function TanyaJawab() {
+  return (
+    <section id="tanya" className="tanya wrap">
+      <h2>Pertanyaan yang sering diajukan</h2>
+      <div className="tanya-daftar">
+        {tanya.map(([pertanyaan, jawaban]) => (
+          <details key={pertanyaan}>
+            <summary>{pertanyaan}</summary>
+            <p>{jawaban}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Ajakan() {
+  return (
+    <section className="ajakan">
+      <div className="wrap ajakan-isi">
         <Maskot pose="laptop" className="maskot-cta" />
         <div>
           <h2>Siap mengajukan surat rekomendasi?</h2>
           <p>Masuk ke SIGMA UG, lengkapi data diri, dan ajukan dalam beberapa menit.</p>
         </div>
         <Link to="/masuk" className="btn-kuning-besar">Masuk Mahasiswa</Link>
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      <footer className="lp-footer">
-        <div className="wrap footer-isi">
-          <Merek kecil />
-          <div className="footer-desk">
-            <p>Sistem Informasi Gerbang Magang Akademik</p>
-            <p>Program Studi Sistem Informasi</p>
-          </div>
-          <div className="footer-kol">
-            <p className="footer-judul">TAUTAN</p>
-            <a href="#periode">Periode Magang</a>
-            <a href="#tahapan">Tahapan</a>
-            <a href="#syarat">Syarat &amp; Ketentuan</a>
-            <Link to="/masuk">Masuk Mahasiswa</Link>
-          </div>
-          <div className="footer-kol kontak">
-            <p className="footer-judul">KONTAK LAYANAN MAGANG</p>
-            <p><img src={icon('location')} alt="" width="20" height="20" />{kontak.alamat}</p>
-            <p><img src={icon('phone')} alt="" width="16" height="16" />{kontak.telepon}</p>
-            <p><img src={icon('mail')} alt="" width="19" height="19" />{kontak.email}</p>
-          </div>
+function Footer() {
+  return (
+    <footer className="lp-footer">
+      <div className="wrap footer-isi">
+        <Merek />
+        <div className="footer-desk">
+          <p>Sistem Informasi Gerbang Magang Akademik</p>
+          <p>Program Studi Sistem Informasi</p>
         </div>
-        <p className="hak-cipta">© 2026 Program Studi Sistem Informasi · Fakultas Ilmu Komputer dan Teknologi Informasi · Universitas Gunadarma</p>
-      </footer>
+        <div className="footer-kol">
+          <p className="footer-judul">TAUTAN</p>
+          <a href="#periode">Periode Magang</a>
+          <a href="#tahapan">Tahapan</a>
+          <a href="#syarat">Syarat &amp; Ketentuan</a>
+          <Link to="/masuk">Masuk Mahasiswa</Link>
+        </div>
+        <div className="footer-kol kontak">
+          <p className="footer-judul">KONTAK LAYANAN MAGANG</p>
+          <p><img src={icon('location')} alt="" width="20" height="20" />{kontak.alamat}</p>
+          <p><img src={icon('phone')} alt="" width="16" height="16" />{kontak.telepon}</p>
+          <p><img src={icon('mail')} alt="" width="19" height="19" />{kontak.email}</p>
+        </div>
+      </div>
+      <p className="hak-cipta">© 2026 Program Studi Sistem Informasi · Fakultas Ilmu Komputer dan Teknologi Informasi · Universitas Gunadarma</p>
+    </footer>
+  );
+}
+
+export default function Landing() {
+  const { data: periode, error } = useApi('/publik/periode');
+
+  return (
+    <div className="lp">
+      <Header />
+      <main>
+        <Hero />
+        <Pengumuman periode={periode} galat={error} />
+        <Tahapan />
+        <Syarat periode={periode} />
+        <TanyaJawab />
+        <Ajakan />
+      </main>
+      <Footer />
     </div>
   );
 }
