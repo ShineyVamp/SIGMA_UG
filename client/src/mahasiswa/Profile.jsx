@@ -2,10 +2,11 @@
 // kolom status_verifikasi dan catatan_verifikasi diisi mereka.
 import { SEMESTER_PROFIL } from '../konfigurasi';
 import { PESAN_ALAMAT, PESAN_NPM, POLA_NPM, REGEX_ALAMAT, rapikanAlamat } from '../format';
-import { useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api } from '../api';
 import { supabase } from '../supabase';
+import Dialog from '../components/Dialog.jsx';
 import Badge from '../components/Badge.jsx';
 import UbahPassword from '../components/UbahPassword.jsx';
 import { beritahu } from '../components/Pemberitahuan.jsx';
@@ -13,15 +14,14 @@ import './profile.css';
 
 const awal = { nama: '', npm: '', email: '', ipk: '', semester: '', no_telepon: '', alamat: '', status_aktif: true, status_cuti: false, ada_nilai_e: false };
 
-function Pesan({ pesan }) {
-  return pesan && <p className={`pesan ${pesan.galat ? 'galat' : 'ok'}`} role="status">{pesan.teks}</p>;
-}
-
-function DataDiri({ me, onSimpan, onSelesai }) {
+function DataDiri({ me, simpan, proses, onBatal }) {
   const baru = !me.terdaftar;
   const [form, setForm] = useState(baru ? { ...awal, nama: me.nama, email: me.email } : { ...me, ipk: me.ipk ?? '' });
-  const [pesan, setPesan] = useState(null);
-  // Data langkah 2 pendaftaran tersimpan di metadata akun: isikan otomatis agar mahasiswa tinggal memeriksa.
+  const [periksa, setPeriksa] = useState(false);
+  const [galat, setGalat] = useState('');
+  const npm = useRef(null);
+  const pesanGalat = useRef(null);
+
   useEffect(() => {
     if (!baru) return;
     supabase?.auth.getSession().then(({ data }) => {
@@ -31,106 +31,143 @@ function DataDiri({ me, onSimpan, onSelesai }) {
   }, [baru]);
   const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
-  async function kirim(e) {
-    e.preventDefault();
-    const alamat = rapikanAlamat(form.alamat);
-    if (!REGEX_ALAMAT.test(alamat)) {
-      setPesan({ teks: PESAN_ALAMAT, galat: true });
-      return;
-    }
+  function kembali() {
+    setPeriksa(false);
+    requestAnimationFrame(() => npm.current?.focus());
+  }
+
+  async function kirim() {
     try {
-      await api('/mahasiswa/me', { method: 'PUT', body: { ...form, alamat } });
-      await onSimpan();
-      setPesan({ teks: 'Data diri tersimpan dan menunggu verifikasi Admin Prodi.' });
-      onSelesai?.();
-      beritahu({ judul: 'Data diri tersimpan', teks: baru ? 'Riwayat magang bersifat opsional. Silakan pilih menu di sebelah kiri.' : 'Menunggu verifikasi Admin Prodi.' });
+      await simpan('me', { ...form, nama: form.nama.trim(), alamat: rapikanAlamat(form.alamat) });
     } catch (err) {
-      setPesan({ teks: err.message, galat: true });
-      beritahu({ jenis: 'galat', judul: 'Data diri gagal disimpan', teks: err.message });
+      setGalat(err instanceof TypeError ? 'Periksa koneksi Anda dan coba simpan lagi.' : err.message);
+      setPeriksa(false);
+      requestAnimationFrame(() => pesanGalat.current?.focus());
     }
   }
 
+  function tinjau(e) {
+    e.preventDefault();
+    if (proses || periksa) return;
+    if (!REGEX_ALAMAT.test(rapikanAlamat(form.alamat))) {
+      setGalat(PESAN_ALAMAT);
+      return;
+    }
+    setGalat('');
+    if (baru) setPeriksa(true);
+    else kirim();
+  }
+
   return (
-    <form className="kartu masuk" style={{ '--urut': 1 }} onSubmit={kirim}>
-      <div className="kartu-kepala">
-        <h2>Data Diri</h2>
-        {!baru && <Badge nilai={me.status_verifikasi} />}
-      </div>
-      {me.catatan_verifikasi && <p className="banner-peringatan" style={{ margin: '12px 0' }}>Catatan Admin Prodi: {me.catatan_verifikasi}</p>}
-
-      <h3 className="seksi">Identitas</h3>
-      <div className="grid-form tiga">
-        <label>Nama lengkap
-          <input required maxLength={60} readOnly={!baru} value={form.nama} onChange={ubah('nama')} />
-        </label>
-        <label>NPM
-          <input required inputMode="numeric" pattern={POLA_NPM} title={PESAN_NPM} readOnly={!baru} value={form.npm} onChange={ubah('npm')} />
-        </label>
-        <label>Email
-          <input type="email" readOnly value={form.email} />
-        </label>
-      </div>
-      {baru && <p className="catatan-kecil">Nama dan NPM hanya bisa diisi sekali. Email mengikuti akun login Anda. Hubungi Admin Prodi bila ada kesalahan.</p>}
-
-      <h3 className="seksi">Data akademik</h3>
-      <div className={baru ? 'grid-form' : 'grid-form tiga'}>
-        {!baru && (
-          <label>IPK
-            <input type="number" step="0.01" min="0" max="4" value={form.ipk ?? ''} onChange={ubah('ipk')} />
-          </label>
-        )}
-        <label>Semester
-          <select required value={form.semester} onChange={ubah('semester')}><option value="" disabled>Pilih semester</option>{SEMESTER_PROFIL.map((s) => <option key={s} value={s}>{s}</option>)}</select>
-        </label>
-        <label>Nomor telepon
-          <input type="tel" required pattern="08[0-9]{8,11}" title="10–13 digit, diawali 08" value={form.no_telepon} onChange={ubah('no_telepon')} />
-        </label>
-      </div>
-      <label className="alamat-penuh">Alamat (tercetak di surat rekomendasi)
-        <textarea required rows={4} minLength={10} maxLength={200} title={PESAN_ALAMAT} placeholder="Jalan, nomor, RT/RW, kelurahan, kecamatan, kota" value={form.alamat ?? ''} onChange={ubah('alamat')} />
-      </label>
-
-      <div className="centang">
-        <label><input type="checkbox" checked={form.status_aktif} onChange={ubah('status_aktif')} /> Mahasiswa aktif</label>
-        <label><input type="checkbox" checked={form.status_cuti} onChange={ubah('status_cuti')} /> Pernah cuti kuliah</label>
-        <label><input type="checkbox" checked={form.ada_nilai_e} onChange={ubah('ada_nilai_e')} /> Memiliki nilai E</label>
-      </div>
-
-      <div className="baris-aksi">
-        <button className="btn isi" type="submit">{baru ? 'Simpan dan Mulai' : 'Simpan Data Diri'}</button>
-        {onSelesai && <button className="btn garis" type="button" onClick={onSelesai}>Batal</button>}
-        <Pesan pesan={pesan} />
-      </div>
-    </form>
+    <>
+      <form className="kartu profil-form masuk" onSubmit={tinjau}>
+        {me.catatan_verifikasi && <p className="banner-peringatan">Catatan Admin Prodi — {me.catatan_verifikasi}</p>}
+        <fieldset disabled={!!proses}>
+          <section className="profil-bagian">
+            <div>
+              <h2>Identitas</h2>
+              <p id="aturan-identitas">{baru ? 'Nama dan NPM hanya bisa diisi sekali.' : 'Nama dan NPM sudah terkunci.'} Hubungi Admin Prodi untuk mengoreksinya.</p>
+            </div>
+            <div className="grid-form">
+              <label>Nama lengkap
+                <input name="nama" autoComplete="name" required maxLength={60} readOnly={!baru} aria-describedby="aturan-identitas" value={form.nama} onChange={ubah('nama')} />
+              </label>
+              <label>NPM
+                <input name="npm" ref={npm} required inputMode="numeric" pattern={POLA_NPM} title={PESAN_NPM} readOnly={!baru} aria-describedby="aturan-identitas" value={form.npm} onChange={ubah('npm')} />
+              </label>
+              <label className="penuh">Email akun
+                <input name="email" type="email" readOnly value={form.email} />
+              </label>
+            </div>
+          </section>
+          <section className="profil-bagian">
+            <div>
+              <h2>Data akademik</h2>
+              {!baru && <Badge nilai={me.status_verifikasi} />}
+            </div>
+            <div className="grid-form">
+              <label>Semester
+                <select name="semester" required value={form.semester} onChange={ubah('semester')}><option value="" disabled>Pilih semester</option>{SEMESTER_PROFIL.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+              </label>
+              {!baru && (
+                <label>IPK
+                  <input name="ipk" type="number" step="0.01" min="0" max="4" value={form.ipk} onChange={ubah('ipk')} />
+                </label>
+              )}
+              <div className="centang penuh">
+                <label><input type="checkbox" checked={form.status_aktif} onChange={ubah('status_aktif')} /> Mahasiswa aktif</label>
+                <label><input type="checkbox" checked={form.status_cuti} onChange={ubah('status_cuti')} /> Pernah cuti kuliah</label>
+                <label><input type="checkbox" checked={form.ada_nilai_e} onChange={ubah('ada_nilai_e')} /> Memiliki nilai E</label>
+              </div>
+            </div>
+          </section>
+          <section className="profil-bagian">
+            <div>
+              <h2>Kontak</h2>
+              <p id="aturan-alamat">Alamat ini akan dicetak pada surat rekomendasi.</p>
+            </div>
+            <div className="grid-form">
+              <label>Nomor telepon
+                <input name="no_telepon" type="tel" autoComplete="tel" required pattern="08[0-9]{8,11}" title="10–13 digit, diawali 08" value={form.no_telepon} onChange={ubah('no_telepon')} />
+              </label>
+              <label className="penuh">Alamat
+                <textarea name="alamat" required rows={3} minLength={10} maxLength={200} aria-describedby="aturan-alamat" title={PESAN_ALAMAT} placeholder="Jalan, nomor, RT/RW, kelurahan, kecamatan, kota" value={form.alamat ?? ''} onChange={ubah('alamat')} />
+              </label>
+            </div>
+          </section>
+        </fieldset>
+        {galat && <p ref={pesanGalat} tabIndex={-1} className="pesan galat" role="alert">{galat}</p>}
+        <div className="baris-aksi">
+          {onBatal && <button className="btn garis" type="button" disabled={!!proses} onClick={onBatal}>Batal</button>}
+          <button className="btn isi" type="submit" disabled={!!proses}>{baru ? 'Periksa data diri' : proses === 'me' ? 'Menyimpan…' : 'Simpan data diri'}</button>
+        </div>
+      </form>
+      {periksa && (
+        <Dialog judul="Periksa nama dan NPM" onTutup={kembali} sibuk={!!proses}>
+          <p className="isi">Setelah disimpan, hanya Admin Prodi yang dapat membantu mengoreksi nama dan NPM Anda.</p>
+          <dl className="profil-tinjau">
+            <div><dt>Nama lengkap</dt><dd>{form.nama.trim()}</dd></div>
+            <div><dt>NPM</dt><dd>{form.npm}</dd></div>
+            <div><dt>Email akun</dt><dd>{form.email}</dd></div>
+          </dl>
+          <div className="dialog-aksi">
+            <button type="button" className="btn garis" disabled={!!proses} onClick={kembali}>Kembali mengedit</button>
+            <button type="button" className="btn isi" disabled={!!proses} onClick={kirim}>{proses ? 'Menyimpan…' : 'Simpan dan mulai'}</button>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }
 
-function Riwayat({ me, onSimpan }) {
-  const [form, setForm] = useState({ nama_perusahaan: '', tahun: new Date().getFullYear() });
+function Riwayat({ me, simpan, proses }) {
   const [pesan, setPesan] = useState(null);
   const penuh = me.riwayat_magang.length >= me.batas_magang;
 
   async function tambah(e) {
     e.preventDefault();
+    if (proses || penuh) return;
+    const form = e.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    setPesan(null);
     try {
-      await api('/mahasiswa/riwayat', { method: 'POST', body: form });
-      await onSimpan();
-      setForm({ ...form, nama_perusahaan: '' });
-      setPesan(null);
+      await simpan('riwayat', data);
+      form.elements.nama_perusahaan.value = '';
+      setPesan({ teks: `Riwayat magang di ${data.nama_perusahaan.trim()} ditambahkan.` });
     } catch (err) {
-      setPesan({ teks: err.message, galat: true });
+      setPesan({ teks: err instanceof TypeError ? 'Periksa koneksi Anda dan coba lagi.' : err.message, galat: true });
     }
   }
 
   return (
-    <section className="kartu masuk" style={{ '--urut': 2 }}>
+    <section className="kartu masuk profil-riwayat">
       <div className="kartu-kepala">
-        <h2>Riwayat Magang <span className="pil">Opsional</span></h2>
-        <span className="hitung">{me.riwayat_magang.length} / {me.batas_magang}</span>
+        <h2>Riwayat magang</h2>
+        <span className="hitung">{me.riwayat_magang.length} dari {me.batas_magang} magang</span>
       </div>
-      <p className="catatan-kecil">Tidak wajib. Isi hanya bila Anda pernah magang sebelum memakai SIGMA UG (termasuk magang mandiri); Admin Prodi memakainya untuk memeriksa batas {me.batas_magang} kali magang. Jika belum pernah, langsung saja pilih menu di sebelah kiri.</p>
+      <p className="isi">Opsional. Tambahkan magang sebelum menggunakan SIGMA UG, termasuk magang mandiri. Admin Prodi memeriksa batas {me.batas_magang} kali magang dari riwayat ini.</p>
       {me.riwayat_magang.length === 0 ? (
-        <p className="kosong">Belum ada riwayat magang. Tidak apa-apa, bagian ini boleh dilewati.</p>
+        <p className="isi">Belum ada riwayat magang. Anda dapat melewati bagian ini.</p>
       ) : (
         <ul className="riwayat">
           {me.riwayat_magang.map((r) => (
@@ -139,85 +176,116 @@ function Riwayat({ me, onSimpan }) {
         </ul>
       )}
       {penuh ? (
-        <p className="banner-peringatan" style={{ marginTop: 14 }}>Batas {me.batas_magang} kali magang sudah tercapai.</p>
+        <p className="banner-peringatan">Batas {me.batas_magang} kali magang sudah tercapai.</p>
       ) : (
-        <form className="tambah" onSubmit={tambah}>
-          <label>Perusahaan
-            <input required maxLength={150} value={form.nama_perusahaan} onChange={(e) => setForm({ ...form, nama_perusahaan: e.target.value })} />
-          </label>
-          <label>Tahun
-            <input type="number" required min="2000" max={new Date().getFullYear()} title="Tidak boleh melebihi tahun ini" value={form.tahun} onChange={(e) => setForm({ ...form, tahun: e.target.value })} />
-          </label>
-          <button className="btn garis" type="submit">Tambah</button>
+        <form onSubmit={tambah}>
+          <fieldset className="tambah" disabled={!!proses}>
+            <label>Perusahaan<input name="nama_perusahaan" required maxLength={150} /></label>
+            <label>Tahun<input name="tahun" type="number" required min="2000" max={new Date().getFullYear()} title="Tidak boleh melebihi tahun ini" defaultValue={new Date().getFullYear()} /></label>
+            <button className="btn garis" type="submit">{proses === 'riwayat' ? 'Menambahkan…' : 'Tambah'}</button>
+          </fieldset>
         </form>
       )}
-      <Pesan pesan={pesan} />
+      <div role="status">{pesan && <p className={pesan.galat ? 'pesan galat' : 'pesan ok'}>{pesan.teks}</p>}</div>
     </section>
   );
 }
 
 const inisial = (nama = '') => nama.split(/\s+/).filter(Boolean).slice(0, 2).map((k) => k[0].toUpperCase()).join('') || 'MH';
 
-// Tampilan profil seperti desain: kartu identitas, data mahasiswa, dan pengaturan akun. "Edit Profil" membuka formulir data diri.
 function Ringkasan({ me, onEdit }) {
-  const data = [
-    ['Email', me.email], ['Nomor telepon', me.no_telepon], ['Fakultas', 'Ilmu Komputer dan Teknologi Informasi'], ['Program Studi', 'Sistem Informasi'],
-    ['Semester', me.semester], ['IPK terakhir', me.ipk != null ? Number(me.ipk).toFixed(2) : '–'], ['Alamat', me.alamat ?? '–'],
+  const akademik = [
+    ['Fakultas', 'Ilmu Komputer dan Teknologi Informasi'], ['Program studi', 'Sistem Informasi'],
+    ['Semester', me.semester], ['IPK terakhir', me.ipk != null ? Number(me.ipk).toFixed(2) : '–'],
   ];
+  const kontak = [['Email', me.email], ['Nomor telepon', me.no_telepon], ['Alamat', me.alamat ?? '–']];
   return (
-    <>
-      <section className="kartu profil-kepala masuk">
+    <section className="kartu profil-identitas masuk">
+      <div className="profil-kepala">
         <span className="avatar-besar" aria-hidden="true">{inisial(me.nama)}</span>
         <div className="profil-nama">
           <h2>{me.nama}</h2>
-          <p className="stat-label">NPM {me.npm}</p>
-          <div className="profil-lencana"><span className="badge ungu">Mahasiswa</span><span className={`badge ${me.status_aktif ? 'hijau' : 'abu'}`}>{me.status_aktif ? 'Akun Aktif' : 'Tidak Aktif'}</span><Badge nilai={me.status_verifikasi} /></div>
+          <p>Mahasiswa · NPM {me.npm}</p>
+          <div className="profil-lencana">
+            <span className={`badge ${me.status_aktif ? 'hijau' : 'abu'}`}>{me.status_aktif ? 'Akun aktif' : 'Tidak aktif'}</span>
+            <Badge nilai={me.status_verifikasi} />
+          </div>
         </div>
-        <button type="button" className="btn isi kecil" onClick={onEdit}>Edit Profil</button>
-      </section>
-      {me.catatan_verifikasi && <p className="banner-peringatan">Catatan Admin Prodi: {me.catatan_verifikasi}</p>}
-      <section className="kartu masuk" style={{ '--urut': 1 }}>
-        <h2>Data Mahasiswa</h2>
-        <dl className="kv-grid" style={{ marginTop: 12 }}>
-          {data.map(([k, v]) => <div key={k} className="kv"><dt>{k}</dt><dd>{v}</dd></div>)}
-        </dl>
-      </section>
-    </>
+        <button type="button" className="btn isi" onClick={onEdit}>Edit profil</button>
+      </div>
+      {me.catatan_verifikasi && <p className="banner-peringatan">Catatan Admin Prodi — {me.catatan_verifikasi}</p>}
+      <div className="profil-rincian">
+        {[['Data akademik', akademik], ['Kontak', kontak]].map(([judul, data]) => (
+          <div key={judul}>
+            <h3>{judul}</h3>
+            <dl>{data.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
 function Akun({ email }) {
   const [buka, setBuka] = useState(false);
   return (
-    <section className="kartu masuk">
-      <h2>Pengaturan Akun</h2>
-      <p className="isi profil-email">{email} <span className="badge hijau">Terverifikasi</span></p>
-      <div className="baris-aksi" style={{ marginTop: 10, justifyContent: 'flex-start' }}>
-        <button type="button" className="btn garis" onClick={() => setBuka(true)}>Ubah Password</button>
+    <section className="kartu masuk profil-akun">
+      <div>
+        <h2>Pengaturan akun</h2>
+        <p className="isi">{email} <span className="badge hijau">Terverifikasi</span></p>
       </div>
+      <button type="button" className="btn garis" onClick={() => setBuka(true)}>Ubah kata sandi</button>
       {buka && <UbahPassword onTutup={() => setBuka(false)} />}
     </section>
   );
 }
 
 export default function Profile() {
-  const { me, muatMe } = useOutletContext();
+  const { me, perbaruiMe } = useOutletContext();
+  const { state } = useLocation();
+  const navigate = useNavigate();
   const [ubah, setUbah] = useState(false);
+  const [proses, setProses] = useState('');
+  const berjalan = useRef(false);
   const ringkas = me.terdaftar && !ubah;
+
+  async function simpan(bagian, body) {
+    if (berjalan.current) return;
+    berjalan.current = true;
+    setProses(bagian);
+    try {
+      const profil = await api(`/mahasiswa/${bagian}`, { method: bagian === 'me' ? 'PUT' : 'POST', body });
+      perbaruiMe(profil);
+      if (bagian === 'me') {
+        setUbah(false);
+        beritahu({
+          judul: 'Data diri tersimpan',
+          teks: me.terdaftar ? 'Menunggu verifikasi Admin Prodi.' : 'Menunggu verifikasi Admin Prodi. Anda bisa menambahkan riwayat magang di Profil.',
+        });
+        if (!me.terdaftar && state?.dari) navigate('/arah', { replace: true, state: { dari: state.dari } });
+      }
+    } finally {
+      berjalan.current = false;
+      setProses('');
+    }
+  }
+
   return (
     <div className="halaman profil">
-      <div className="masuk">
-        <h1 className="judul">{me.terdaftar ? (ubah ? 'Edit Profil' : 'Profil Saya') : 'Selamat datang di SIGMA UG'}</h1>
+      <header className="masuk">
+        <h1 className="judul">{me.terdaftar ? (ubah ? 'Edit profil' : 'Profil saya') : 'Lengkapi data diri'}</h1>
         <p className="sub">
           {me.terdaftar
-            ? 'Data diri ini dipakai Admin Prodi untuk memeriksa persyaratan dan batas magang.'
-            : 'Lengkapi data diri Anda terlebih dahulu. Data ini diverifikasi Admin Prodi karena sistem belum terhubung ke StudentSite.'}
+            ? 'Admin Prodi menggunakan data ini untuk memeriksa persyaratan dan batas magang.'
+            : 'Selamat datang di SIGMA UG. Admin Prodi akan memverifikasi data Anda karena SIGMA UG belum terhubung ke StudentSite.'}
         </p>
-      </div>
-      {ringkas ? <Ringkasan me={me} onEdit={() => setUbah(true)} /> : <DataDiri key={me.terdaftar} me={me} onSimpan={muatMe} onSelesai={ubah ? () => setUbah(false) : undefined} />}
-      {me.terdaftar && <Riwayat me={me} onSimpan={muatMe} />}
+      </header>
+      {ringkas ? <Ringkasan me={me} onEdit={() => setUbah(true)} /> : (
+        <DataDiri me={me} simpan={simpan} proses={proses} onBatal={ubah ? () => setUbah(false) : undefined} />
+      )}
+      {me.terdaftar && <Riwayat me={me} simpan={simpan} proses={proses} />}
       {me.terdaftar && <Akun email={me.email} />}
-      {me.terdaftar && <button type="button" className="aksi-kecil" style={{ justifySelf: 'start' }} onClick={() => window.dispatchEvent(new Event('sigma-tur'))}>Lihat panduan penggunaan lagi</button>}
+      {me.terdaftar && <button type="button" className="aksi-kecil" onClick={() => window.dispatchEvent(new Event('sigma-tur'))}>Lihat panduan penggunaan lagi</button>}
     </div>
   );
 }

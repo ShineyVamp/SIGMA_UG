@@ -4,6 +4,7 @@ import Muat from '../components/Muat.jsx';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useApi } from '../api';
 import Kerangka from '../components/Kerangka.jsx';
+import { tujuanInternal } from '../auth/tujuan';
 import { useAkses } from '../auth/sesi';
 import Notifikasi from '../admin/Notifikasi.jsx';
 import Tour from './Tour.jsx';
@@ -31,13 +32,16 @@ export default function MahasiswaShell() {
 }
 
 function Isi() {
-  const { data: me, muat, error, memuat } = useApi('/mahasiswa/me');
+  const { data: me, muat, perbarui, error, memuat } = useApi('/mahasiswa/me');
   const infoPeriode = usePeriode();
-  const { pathname } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const terkunci = Boolean(me?.terdaftar && me?.akun_terkunci);
 
   // Semua fitur butuh data diri (FR-16): mahasiswa baru diarahkan mengisinya dulu.
-  if (me && !me.terdaftar && pathname !== '/profil') return <Navigate to="/profil" replace />;
+  if (me && !me.terdaftar && pathname !== '/profil') {
+    const dari = tujuanInternal(pathname + search + hash);
+    return <Navigate to="/profil" replace state={{ dari }} />;
+  }
   // Pasca periode/attempt magang ke-2 selesai: kunci seluruh akses selain Riwayat Magang Mahasiswa (read-only).
   if (terkunci && pathname !== '/riwayat-magang') return <Navigate to="/riwayat-magang" replace />;
 
@@ -53,7 +57,7 @@ function Isi() {
       nama={me?.terdaftar ? me.nama : me ? 'Lengkapi data diri' : 'Mahasiswa'}
       sub={me?.terdaftar ? `${me.npm} · Sistem Informasi` : null}
     >
-      {me ? <Outlet context={{ me, muatMe: muat, periode: infoPeriode.data, infoPeriode }} /> : error || !memuat ? (
+      {me ? <Outlet context={{ me, muatMe: muat, perbaruiMe: perbarui, periode: infoPeriode.data, infoPeriode }} /> : error || !memuat ? (
         <section aria-labelledby="profil-gagal">
           <h1 className="judul" id="profil-gagal">Profil belum bisa dimuat</h1>
           <p className="sub" role="alert">Periksa koneksi Anda, lalu coba lagi untuk membuka halaman ini.</p>

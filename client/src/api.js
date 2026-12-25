@@ -108,8 +108,14 @@ export function useApi(path) {
     };
   }, [path, muat]);
 
-  if (state.path !== path) return { data: null, error: null, memuat: Boolean(path), muat };
-  return { data: state.data, error: state.error, memuat: state.memuat, muat };
+  function perbarui(data) {
+    if (!path || aktif.current?.path !== path) return;
+    aktif.current.permintaan?.abort();
+    setState({ path, data, error: null, memuat: false });
+  }
+
+  if (state.path !== path) return { data: null, error: null, memuat: Boolean(path), muat, perbarui };
+  return { data: state.data, error: state.error, memuat: state.memuat, muat, perbarui };
 }
 
 // Menjalankan aksi (kirim ke server) dengan status sibuk/galat; `muat` mengambil ulang data setelah berhasil.
