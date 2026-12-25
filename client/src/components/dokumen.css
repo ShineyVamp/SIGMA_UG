@@ -1,0 +1,137 @@
+.halaman.dok {
+  grid-template-columns: minmax(0, 1fr);
+  container: dokumen / inline-size;
+  gap: 24px;
+  overflow-wrap: anywhere;
+  font: 15px/1.55 var(--font-inter);
+  font-variant-numeric: tabular-nums;
+}
+.dok :is(section, header, nav, form, label, .dialog, .dok-blok > *, .dok-baris > *, .dok-aksi) { min-width: 0; }
+.dok :is(h1, h2, h3) { color: var(--violet-24); text-wrap: balance; }
+.dok h2 { font: 600 18px/1.4 var(--font-poppins); }
+.dok h3 { font-size: 16px; line-height: 1.4; }
+.dok :is(.sub, .pesan, label, .kembali) { font-size: 14px; line-height: 1.5; }
+.dok .kembali, .dok-tautan {
+  display: inline-flex; min-height: 44px; align-items: center; max-width: 100%; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px; color: var(--violet-33);
+}
+.dok-tautan:hover, .dok .kembali:hover { text-decoration-thickness: 2px; }
+.dok .btn { min-height: 44px; max-width: 100%; }
+.dok-teks { max-width: 72ch; }
+.dok :is([id], input, select, textarea, button, a) { scroll-margin-top: 96px; }
+.dok :is(a, button, input, select, textarea, [tabindex="-1"]):focus-visible { outline-offset: 3px; }
+.dok .badge { max-width: 100%; white-space: normal; }
+.dok-judul { margin-top: 24px; }
+.dok-baris, .dok-aksi, .dok-nama, .dok-pintasan {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap;
+}
+.dok-aksi { gap: 8px; justify-content: flex-start; }
+.dok-aksi .pesan { width: 100%; }
+.dok-nama { justify-content: flex-start; flex-wrap: nowrap; }
+.dok-nama .avatar-besar { flex: none; }
+.dok-nama > div { min-width: 0; }
+.dok-nama .judul { font-size: 26px; }
+.dok-filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 40%) auto; align-items: end; gap: 12px; }
+.dok-filter.filter-admin { grid-template-columns: minmax(0, 1fr) 172px 244px auto; }
+.dok-filter :is(input, select) { width: 100%; min-width: 0; min-height: 44px; }
+.dok .tab-garis { margin-bottom: 20px; }
+.dok-kolom, .dok-rincian { display: grid; gap: 28px 40px; grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr); align-items: start; }
+.dok-rincian { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dok-rincian > section { padding-top: 20px; border-top: 1px solid var(--violet-89); }
+.dok-blok, .dok-keputusan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+.dok-blok > :is(.btn, .dok-tautan) { justify-self: start; }
+.dok-blok > h3 { margin-top: 12px; }
+.dok-blok + .dok-blok:not(.dok-kolom > *, .dok-rincian > *) { padding-top: 24px; border-top: 1px solid var(--violet-89); }
+.dok-revisi { background: #fff5dc; color: var(--yellow-fg); padding: 12px 16px; }
+.dok-revisi p, .dok-stat > p { margin-top: 4px; }
+.dok .dialog .dialog-aksi { margin-top: 4px; }
+.dok .panel-pratinjau, .dok .riwayat-status { margin-top: 0; min-width: 0; }
+.dok h2 + .riwayat-status { margin-top: 16px; }
+.dok .riwayat-status span { font-size: 14px; }
+.dok-stat { border-block: 1px solid var(--grey-92); color: var(--violet-39); }
+.dok-stat summary { cursor: pointer; padding-block: 12px; font-weight: 600; color: var(--violet-33); }
+.dok-stat .dok-meta { margin-block: 16px; }
+.dok-stat .dok-aksi { gap: 0 20px; padding-bottom: 12px; }
+.dok-stat > p { font-size: 14px; }
+.dok-meta, .dok-kontak {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px 24px; margin: 0;
+}
+.dok-kontak { grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr); }
+.dok :is(.dok-meta, .dok-kontak, .dok-waktu) dt { color: var(--violet-39); font-size: 14px; }
+.dok :is(.dok-meta, .dok-kontak, .dok-waktu) dd { color: var(--blue-17); margin: 4px 0 0; font-weight: 600; }
+.dok-waktu { margin: 0; }
+.dok-waktu > div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; padding-block: 12px; border-bottom: 1px solid var(--grey-92); }
+.dok .dok-waktu dd { margin: 0; }
+.dok-sorot { padding: 20px; background: #f6f3fb; color: var(--violet-24); }
+.dok-pintasan .dok-tautan { flex-wrap: wrap; column-gap: 8px; padding-block: 4px; text-decoration: none; }
+.dok-pintasan .dok-tautan:hover { text-decoration: underline; }
+.dok-pintasan { justify-content: flex-start; gap: 0 24px; margin-top: 12px; font-size: 14px; }
+.dok-progres { max-width: 100%; min-width: 0; font-size: 14px; font-weight: 500; }
+.dok-progres .progres { margin-top: 8px; }
+.dok-arsip { padding-top: 20px; border-top: 1px solid var(--violet-89); }
+.dok-arsip .dok-meta { margin-top: 20px; }
+.dok-arsip .dok-daftar { margin-top: 0; }
+.dok-arsip .dok-baris > span:first-child { flex: 1 1 280px; }
+.dok-indeks { display: grid; margin-top: 12px; }
+.dok-indeks a {
+  display: grid; grid-template-columns: minmax(36px, auto) 1fr; align-items: center; gap: 12px;
+  padding: 12px; border-bottom: 1px solid var(--grey-92); color: var(--violet-33); font-weight: 600;
+}
+.dok-indeks a:first-child { background: var(--violet-24); color: white; }
+.dok-indeks a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.dok-indeks strong { font: 700 24px/1.25 var(--font-inter); text-align: center; }
+.dok-daftar { padding: 0; margin: 8px 0 0; list-style: none; }
+.dok-daftar li { padding-block: 16px; border-bottom: 1px solid var(--grey-92); }
+.dok-daftar li:has(> .dok-tautan) { padding-block: 4px; }
+.dok-baris-data, .dok-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(148px, .85fr) auto;
+  align-items: center; gap: 12px 20px;
+}
+.dok-baris-data.bimbingan { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(148px, 1fr) auto auto; }
+.dok-baris-data.pantau { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(188px, .85fr) auto; }
+.dok-baris-data .dok-progres { margin-top: 8px; }
+.dok-baris-data > *, .dok-item > * { min-width: 0; }
+.dok-baris-data .badge, .dok-item .badge { justify-self: start; }
+.dok-daftar p { margin-top: 4px; font-size: 14px; color: var(--violet-39); }
+.dok-daftar .dok-revisi { margin-top: 12px; font-size: 14px; }
+.dok-daftar .dok-revisi p { color: inherit; }
+.dok-item { grid-template-columns: minmax(0, 1fr) minmax(140px, .55fr) minmax(240px, .9fr); }
+.dok-item .dok-aksi { justify-content: flex-end; }
+.dok .halaman-nav .kanan { flex-wrap: wrap; }
+@container dokumen (max-width: 900px) {
+  .dok-filter.filter-admin { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dok-kolom, .dok-rincian { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .dok-kolom > section + section { border-top: 1px solid var(--grey-92); padding-top: 24px; }
+  .dok-baris-data.bimbingan { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(140px, .85fr) auto auto; gap: 12px; }
+}
+@media (max-width: 780px) { .halaman.dok { gap: 16px; } }
+@container dokumen (max-width: 720px) {
+  .dok .judul { font-size: 24px; }
+  .dok-filter, .dok-filter.filter-admin { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .dok-filter .btn { justify-self: start; }
+  .dok-filter.filter-admin { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-admin > :first-child { grid-column: 1 / -1; }
+  .dok-filter.filter-admin .btn { grid-column: 1 / -1; }
+  .dok-baris-data, .dok-baris-data.pantau, .dok-baris-data.bimbingan, .dok-item {
+    grid-template-columns: minmax(0, 1fr) auto; gap: 12px;
+  }
+  .dok-baris-data > div, .dok-baris-data > strong, .dok-item > div { grid-column: 1 / -1; }
+  .dok-baris-data.bimbingan > .badge { grid-column: 1; }
+  .dok-baris-data > .btn { grid-column: 2; }
+  .dok-item .dok-aksi { justify-content: flex-start; }
+  .dok-kontak { grid-template-columns: minmax(0, 1fr); }
+  .dok-sorot { padding: 16px; }
+  .dok .dialog-aksi > * { flex: 1 1 auto; }
+  .dok-pintasan { display: grid; gap: 0; }
+  .dok .tab-garis button { padding-inline: 8px; }
+  .dok :is(input, select, textarea) { font-size: 16px; }
+}
+@container dokumen (max-width: 440px) {
+  .dok-filter.filter-admin { grid-template-columns: minmax(0, 1fr); }
+  .dok-filter.filter-admin .btn { justify-self: end; }
+  .dok-baris-data.pantau > .btn, .dok-baris-data.riwayat-dosen > .btn { grid-column: 1 / -1; justify-self: start; }
+  .dok-item .dok-aksi > .btn { flex: 1 1 auto; }
+  .dok-aksi .btn, .dok-blok .btn { white-space: normal; }
+  .dok .tabs a, .dok .tab-garis button { font-size: 13px; line-height: 1.4; }
+}

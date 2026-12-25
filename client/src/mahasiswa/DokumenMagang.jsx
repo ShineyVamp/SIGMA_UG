@@ -1,18 +1,18 @@
-import ProgresDokumen from '../components/ProgresDokumen.jsx';
-import Tabel from '../components/Tabel.jsx';
-import Muat from '../components/Muat.jsx';
-// PERAN: MAHASISWA (FR-12, FR-13). Dokumen diperiksa dosen pendamping (src/dosen/); status dan catatannya tampil di sini.
-import { beritahu } from '../components/Pemberitahuan.jsx';
-import TautanBerkas from '../components/Berkas.jsx';
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { api, unduhBerkas, useApi } from '../api';
+import { useEffect } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { api, useApi } from '../api';
 import Badge from '../components/Badge.jsx';
+import TautanBerkas from '../components/Berkas.jsx';
+import { GagalDokumen, JENIS, Persetujuan, statusDokumen } from '../components/Dokumen.jsx';
+import Muat from '../components/Muat.jsx';
+import { beritahu } from '../components/Pemberitahuan.jsx';
 import Tabs from '../components/Tabs.jsx';
+import UnduhBerkas from '../components/UnduhBerkas.jsx';
 import Upload from '../components/Upload.jsx';
 import { rentang, sisaHari, tanggalAngka, tanggalPanjang } from '../format';
 import './mahasiswa.css';
 
+const dasar = '/mahasiswa/dokumen-magang';
 const TAB = [
   ['/dokumen-magang', 'Ringkasan', true],
   ['/dokumen-magang/logbook', 'Logbook'],
@@ -20,181 +20,200 @@ const TAB = [
   ['/dokumen-magang/dokumen-mitra', 'Dokumen Mitra'],
   ['/dokumen-magang/monitoring', 'Monitoring'],
 ];
-const TAUTAN = { logbook: 'logbook', laporan_akhir: 'laporan-akhir', nilai_mitra: 'dokumen-mitra', sertifikat: 'dokumen-mitra' };
-const SUB = {
-  ringkasan: 'Kumpulkan dan pantau logbook, laporan akhir, nilai mitra, dan sertifikat magang Anda.',
-  logbook: 'Unggah logbook magang (opsional, PDF maksimal 2 MB).',
-  'laporan-akhir': 'Unggah laporan akhir yang sudah ditandatangani dosen pendamping dan mitra.',
-  'dokumen-mitra': 'Unggah nilai akhir dari mitra dan sertifikat magang.',
-  monitoring: 'Pantau status pemeriksaan seluruh dokumen Anda.',
+const TAUTAN = {
+  logbook: 'logbook', laporan_akhir: 'laporan-akhir',
+  nilai_mitra: 'dokumen-mitra#nilai_mitra', sertifikat: 'dokumen-mitra#sertifikat',
 };
 
-const dok = (data, jenis) => data.dokumen.find((x) => x.jenis === jenis);
-
-// Satu dokumen PDF: status pemeriksaan, catatan dosen, dan area unggah.
-function BlokDokumen({ data, jenis, petunjuk, muat }) {
-  const d = dok(data, jenis);
-  const terkunci = d.status === 'disetujui' || data.batas_lewat;
+function PanduanLaporan() {
   return (
-    <section className="kartu masuk">
-      <div className="kartu-kepala">
-        <h2>{d.label}</h2>
-        <Badge nilai={d.status} />
+    <p className="dok-teks">
+      Siapkan tanda tangan mitra sesuai pedoman prodi. Jika dosen sudah menandatangani laporan di luar sistem, unggah PDF dengan kedua tanda tangan.
+      Jika pengesahan dilakukan di SIGMA UG, dosen memeriksa laporan yang Anda unggah, lalu menandatanganinya setelah disetujui.
+    </p>
+  );
+}
+
+function LaporanSah() {
+  return (
+    <UnduhBerkas path={`${dasar}/laporan_akhir/ttd`} nama="Laporan akhir bertanda tangan.pdf" className="btn isi" label="dari dosen">
+      Unduh laporan bertanda tangan
+    </UnduhBerkas>
+  );
+}
+
+function Catatan({ dokumen }) {
+  return (
+    <div className="dok-revisi">
+      <strong>Catatan dosen</strong>
+      <p>{dokumen.catatan_dosen || 'Perbaiki dokumen sesuai arahan dosen pendamping.'}</p>
+      {dokumen.batas_revisi && <p>Batas revisi {tanggalPanjang(dokumen.batas_revisi)}</p>}
+    </div>
+  );
+}
+
+function BlokDokumen({ data, jenis, muat, children }) {
+  const d = data.dokumen.find((x) => x.jenis === jenis);
+  const nama = JENIS[jenis];
+  const disetujui = d.status === 'disetujui';
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== '#' + jenis) return;
+    const tujuan = document.getElementById(jenis);
+    tujuan.focus({ preventScroll: true });
+    tujuan.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [hash, jenis]);
+
+  async function unggah(berkas) {
+    await api(`${dasar}/${jenis}`, { method: 'POST', berkas });
+    await muat();
+    beritahu({ judul: `${nama} terunggah`, teks: 'Menunggu pemeriksaan dosen pendamping.' });
+  }
+
+  return (
+    <section className="dok-blok" id={jenis} tabIndex={-1} aria-labelledby={`judul-${jenis}`}>
+      <div className="dok-baris">
+        <h2 id={`judul-${jenis}`}>{nama}</h2>
+        <Badge nilai={statusDokumen(d)} />
       </div>
-      <p className="isi" style={{ margin: '6px 0 14px' }}>{petunjuk}</p>
-      {d.status === 'perlu_perbaikan' && <p className="banner-galat" role="status" style={{ marginBottom: 14 }}><strong>Perlu perbaikan</strong>{d.catatan_dosen ?? 'Dosen pendamping meminta dokumen ini diperbaiki.'}{d.batas_revisi ? ` Batas revisi: ${tanggalAngka(d.batas_revisi)}.` : ''}</p>}
-      {d.status === 'disetujui' && <p className="banner-ok" role="status" style={{ marginBottom: 14 }}>Dokumen sudah disetujui dan tidak dapat diganti.</p>}
-      {d.menunggu_ulang && <p className="banner-info" role="status" style={{ marginBottom: 14 }}>Revisi Anda sudah dikirim dan menunggu pemeriksaan ulang dosen pendamping.</p>}
-      {d.ada_ttd && <p className="banner-ok" role="status" style={{ marginBottom: 14 }}><strong>Laporan sudah ditandatangani dosen pendamping</strong><TautanBerkas className="btn isi kecil" style={{ marginTop: 8 }} path="/mahasiswa/dokumen-magang/laporan_akhir/ttd">Unduh Laporan Bertanda Tangan</TautanBerkas></p>}
-      {data.batas_lewat && d.status !== 'disetujui' && <p className="banner-peringatan" role="status" style={{ marginBottom: 14 }}>Batas pengumpulan sudah lewat ({tanggalPanjang(data.batas_laporan)}). Hubungi Admin Prodi.</p>}
-      <Upload
-        label={d.label}
-        berkas={d.berkas}
-        tautan={`/mahasiswa/dokumen-magang/${jenis}/berkas`}
-        terkunci={terkunci}
-        onPilih={async (file) => { await api(`/mahasiswa/dokumen-magang/${jenis}`, { method: 'POST', berkas: file }); await muat(); beritahu({ judul: 'Dokumen terunggah', teks: 'Menunggu pemeriksaan dosen pendamping.' }); }}
-      />
+      {d.status === 'perlu_perbaikan' && <Catatan dokumen={d} />}
+      {children}
+      {disetujui && <p>Dokumen sudah disetujui dan tidak dapat diganti.</p>}
+      {d.berkas && !disetujui && !data.batas_lewat && <p className="sub">Pilih Ganti untuk mengunggah PDF baru, maksimal 2 MB.</p>}
+      <Upload key={jenis} label={nama} berkas={d.berkas} tautan={`${dasar}/${jenis}/berkas`}
+        terkunci={disetujui || data.batas_lewat} onPilih={unggah} />
     </section>
   );
 }
 
-function Logbook({ data, muat }) {
-  return <BlokDokumen data={data} jenis="logbook" muat={muat} petunjuk="Logbook bersifat opsional. Unggah logbook sesuai format perusahaan tempat Anda magang (PDF, maksimal 2 MB)." />;
-}
-
 function LaporanAkhir({ data, muat }) {
-  const d = dok(data, 'laporan_akhir');
-  const [galat, setGalat] = useState(null);
+  const d = data.dokumen.find((x) => x.jenis === 'laporan_akhir');
   return (
-    <div className="dua-kolom">
-      <div className="kolom-samping" style={{ gap: 20 }}>
-        <section className="kartu masuk">
-          <h2>Template Laporan Akhir</h2>
-          <p className="isi" style={{ margin: '6px 0 12px' }}>Gunakan template laporan akhir dari prodi agar format sesuai ketentuan.</p>
-          {data.template_laporan_tersedia
-            ? <button type="button" className="btn keras kecil" onClick={() => unduhBerkas('/mahasiswa/dokumen-magang/laporan_akhir/template', data.template_laporan_nama).catch((e) => setGalat(e.message))}>Unduh Template Laporan Akhir</button>
-            : <span className="badge kuning">Belum disediakan prodi</span>}
-          {galat && <p className="pesan galat" role="alert">{galat}</p>}
-        </section>
-        <BlokDokumen data={data} jenis="laporan_akhir" muat={muat} petunjuk="Unggah laporan akhir magang (PDF, maksimal 2 MB). Dosen pendamping memeriksa lalu mengesahkannya." />
-      </div>
-      <section className="kartu masuk">
-        <h2>Status Tanda Tangan</h2>
-        <dl className="kv-grid" style={{ marginTop: 12 }}>
-          <div className="kv"><dt>Penandatangan</dt><dd>{data.dosen_pendamping ?? 'Belum ditetapkan'}</dd></div>
-          <div className="kv"><dt>Status</dt><dd>{d.ada_ttd ? <span className="badge hijau">Sudah Ditandatangani</span> : <span className="badge merah">Belum Ditandatangani</span>}</dd></div>
-          {d.ditandatangani_pada && <div className="kv"><dt>Tanggal</dt><dd>{tanggalAngka(d.ditandatangani_pada)}</dd></div>}
-        </dl>
-        <p className="catatan-kecil">Dosen mengesahkan laporan setelah laporan Anda disetujui.</p>
+    <div className="dok-kolom">
+      <BlokDokumen data={data} jenis="laporan_akhir" muat={muat}>
+        <PanduanLaporan />
+        {data.template_laporan_tersedia ? (
+          <UnduhBerkas path={`${dasar}/laporan_akhir/template`} nama={data.template_laporan_nama} label="dari prodi">Unduh templat laporan akhir</UnduhBerkas>
+        ) : <p>Prodi belum menyediakan templat laporan akhir.</p>}
+        {d.berkas && <h3>Unggahan Anda</h3>}
+      </BlokDokumen>
+      <section className="dok-blok">
+        <h2>Pengesahan dosen</h2>
+        <p>{data.dosen_pendamping ?? 'Dosen pendamping belum ditetapkan.'}</p>
+        {d.ada_ttd ? (
+          <>
+            <p>Sudah ditandatangani{d.ditandatangani_pada && ` pada ${tanggalPanjang(d.ditandatangani_pada)}`}.</p>
+            <LaporanSah />
+          </>
+        ) : <p>Salinan bertanda tangan belum tersedia di SIGMA UG.</p>}
       </section>
     </div>
   );
 }
 
-function Ringkasan({ data }) {
-  const batas = data.batas_laporan;
-  const sisa = batas ? sisaHari(batas) : null;
+function DaftarDokumen({ data, monitoring }) {
+  const daftar = [...data.dokumen].sort((a, b) => Number(b.status === 'perlu_perbaikan') - Number(a.status === 'perlu_perbaikan'));
   return (
-    <>
-      <dl className="kv-grid masuk">
-        <div className="kartu kv-kartu"><dt>Perusahaan magang</dt><dd>{data.perusahaan}</dd></div>
-        <div className="kartu kv-kartu"><dt>Dosen pendamping</dt><dd>{data.dosen_pendamping ?? 'Belum ditetapkan'}</dd></div>
-        <div className="kartu kv-kartu"><dt>Periode magang</dt><dd>{rentang(data.tgl_mulai, data.tgl_selesai)}</dd></div>
-      </dl>
-      <div className="dua-kolom berat-kiri">
-        <section className="kartu masuk">
-          <div className="kartu-kepala"><h2>Progres Pengumpulan Dokumen</h2><span className="stat-label">{data.wajib_disetujui} dari {data.wajib_total} dokumen wajib disetujui</span></div>
-          <ProgresDokumen disetujui={data.wajib_disetujui} total={data.wajib_total} />
-        </section>
-        <div className={`deadline masuk${sisa !== null && sisa < 0 ? ' lewat' : ''}`}>
-          Deadline pengumpulan
-          <strong>{batas ? `${tanggalAngka(batas)} · ${sisa < 0 ? 'sudah lewat' : sisa === 0 ? 'hari ini' : `sisa ${sisa} hari`}` : 'Belum ditetapkan Admin Prodi'}</strong>
-        </div>
-      </div>
-      <div className="ringkas-grid">
-        {data.dokumen.map((d, i) => (
-          <section key={d.jenis} className="kartu kartu-dok masuk" style={{ '--urut': i + 2 }}>
-            <h3>{d.label.replace(' (Bertanda Tangan)', '')}{!d.wajib && <small style={{ fontWeight: 400 }}> (opsional)</small>}</h3>
-            <div><Badge nilai={d.status} /></div>
-            <Link className="tautan" to={`/dokumen-magang/${TAUTAN[d.jenis]}`}>Buka {d.label.replace(' (Bertanda Tangan)', '')} →</Link>
-          </section>
-        ))}
-      </div>
-    </>
+    <section>
+      <h2>{monitoring ? 'Pemeriksaan dokumen' : 'Pengumpulan dokumen'}</h2>
+      <ul className="dok-daftar">
+        {daftar.map((d) => {
+          const nama = JENIS[d.jenis];
+          const revisi = d.status === 'perlu_perbaikan';
+          const aksi = !data.batas_lewat && revisi ? 'Perbaiki' : !data.batas_lewat && !d.berkas ? 'Unggah' : 'Buka';
+          return (
+            <li key={d.jenis} className="dok-item">
+              <div>
+                <h3>{nama}{!d.wajib && ' (opsional)'}</h3>
+                {monitoring && (
+                  <>
+                    <p>Pemeriksa · {d.pemeriksa ?? data.dosen_pendamping ?? 'Belum ditetapkan'}</p>
+                    {d.diunggah_pada && <p>Diunggah {tanggalAngka(d.diunggah_pada)}</p>}
+                    {d.diperiksa_pada && <p>Diperiksa {tanggalAngka(d.diperiksa_pada)}</p>}
+                  </>
+                )}
+                {revisi && <Catatan dokumen={d} />}
+                {!revisi && monitoring && d.catatan_dosen && <p>{d.catatan_dosen}</p>}
+              </div>
+              <Badge nilai={statusDokumen(d)} />
+              <div className="dok-aksi">
+                {(!monitoring || !d.berkas || revisi) && (
+                  <Link className={revisi && !data.batas_lewat ? 'btn isi' : 'btn garis'} to={`/dokumen-magang/${TAUTAN[d.jenis]}`}>
+                    {aksi} {nama.toLowerCase()}
+                  </Link>
+                )}
+                {monitoring && d.berkas && (
+                  <TautanBerkas className="btn garis" label={`Lihat unggahan ${nama}`} path={`${dasar}/${d.jenis}/berkas`}>Lihat unggahan</TautanBerkas>
+                )}
+                {d.jenis === 'laporan_akhir' && d.ada_ttd && <LaporanSah />}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
-function Monitoring({ data }) {
+function Gambaran({ data, monitoring }) {
+  const sisa = data.batas_laporan ? sisaHari(data.batas_laporan) : null;
   return (
     <>
-      {data.selesai ? (
-        <section className="kartu selesai-kartu masuk">
-          <span className="modal-ikon">✓</span>
-          <h2>Pengumpulan Dokumen Magang Selesai</h2>
-          <p className="isi">Seluruh dokumen wajib telah dikumpulkan dan diperiksa. Tanggal penyelesaian: <strong>{tanggalPanjang(data.tanggal_selesai)}</strong></p>
-        </section>
-      ) : (
-        <p className="banner-info masuk" role="status"><strong>Pengumpulan dokumen belum selesai</strong>{data.wajib_disetujui} dari {data.wajib_total} dokumen wajib sudah disetujui dosen pendamping.</p>
+      {!monitoring && (
+        <dl className="dok-meta">
+          <div><dt>Perusahaan</dt><dd>{data.perusahaan}</dd></div>
+          <div><dt>Dosen pendamping</dt><dd>{data.dosen_pendamping ?? 'Belum ditetapkan'}</dd></div>
+          <div><dt>Periode magang</dt><dd>{rentang(data.tgl_mulai, data.tgl_selesai)}</dd></div>
+        </dl>
       )}
-      <section className="kartu masuk">
-        <h2>Ringkasan Dokumen</h2>
-        <Tabel>
-          <table>
-            <thead><tr><th>Dokumen</th><th>Pemeriksa</th><th>Tanggal</th><th>Status</th><th>Catatan</th><th>Aksi</th></tr></thead>
-            <tbody>
-              {data.dokumen.map((d) => (
-                <tr key={d.jenis}>
-                  <td>{d.label}</td>
-                  <td>{d.pemeriksa ?? data.dosen_pendamping ?? '–'}</td>
-                  <td>{d.diperiksa_pada ? tanggalAngka(d.diperiksa_pada) : d.diunggah_pada ? tanggalAngka(d.diunggah_pada) : '–'}</td>
-                  <td><Badge nilai={d.status} label={d.menunggu_ulang ? 'Menunggu pemeriksaan ulang' : undefined} /></td>
-                  <td>{d.catatan_dosen ?? '–'}</td>
-                  <td>{d.berkas ? <TautanBerkas className="btn garis kecil" path={`/mahasiswa/dokumen-magang/${d.jenis}/berkas`}>{d.jenis === 'laporan_akhir' && d.status === 'disetujui' ? 'Unduh' : 'Lihat'}</TautanBerkas> : '–'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Tabel>
-      </section>
+      <div className="dok-baris dok-sorot">
+        <Persetujuan disetujui={data.wajib_disetujui} total={data.wajib_total} />
+        {data.selesai ? <p>Pengumpulan selesai{data.tanggal_selesai && ` pada ${tanggalPanjang(data.tanggal_selesai)}`}.</p> : (
+          <p>Batas pengumpulan · {sisa === null ? 'Belum ditetapkan' : `${tanggalPanjang(data.batas_laporan)} (${sisa < 0 ? 'sudah lewat' : sisa === 0 ? 'hari ini' : `sisa ${sisa} hari`})`}</p>
+        )}
+      </div>
+      <DaftarDokumen data={data} monitoring={monitoring} />
+      {!monitoring && <section className="dok-blok"><h2>Tanda tangan laporan akhir</h2><PanduanLaporan /></section>}
     </>
   );
 }
 
 export default function DokumenMagang() {
   const { tab = 'ringkasan' } = useParams();
-  const { data, error, muat } = useApi('/mahasiswa/dokumen-magang');
-
-  const isi = !data ? <Muat /> : !data.ada_magang ? (
-    <section className="kartu masuk">
-      <h2>Belum ada magang yang berjalan</h2>
-      <p className="isi" style={{ margin: '6px 0 14px' }}>Dokumen magang dapat dikumpulkan setelah pengajuan konversi SKS Anda dikirim.</p>
-      <Link className="btn isi" to="/konversi-sks">Ke Konversi SKS</Link>
-    </section>
-  ) : {
-    ringkasan: <Ringkasan data={data} />,
-    logbook: <Logbook data={data} muat={muat} />,
-    'laporan-akhir': <LaporanAkhir data={data} muat={muat} />,
-    'dokumen-mitra': (
-      <>
-        <BlokDokumen data={data} jenis="nilai_mitra" muat={muat} petunjuk="Unggah nilai atau rangkuman penilaian akhir dari mitra, terpisah dari laporan akhir." />
-        <BlokDokumen data={data} jenis="sertifikat" muat={muat} petunjuk="Unggah sertifikat magang dari perusahaan." />
-      </>
-    ),
-    monitoring: <Monitoring data={data} />,
-  }[tab];
-
+  const { data, error, muat } = useApi(dasar);
   return (
-    <div className="halaman">
-      <header className="halaman-kepala masuk">
+    <div className="halaman dok">
+      <header className="halaman-kepala">
         <div>
           <h1 className="judul">Dokumen Magang</h1>
-          <p className="sub">{SUB[tab] ?? SUB.ringkasan}</p>
+          <p className="sub">Kumpulkan dokumen dan pantau hasil pemeriksaan dosen pendamping.</p>
         </div>
-        {/* Satu tombol: PDF terbuka di tab baru (penampil PDF peramban punya tombol unduh; di ponsel PDF diunduh/dibuka aplikasi PDF). */}
-        <TautanBerkas className="btn kuning" path="/mahasiswa/dokumen-magang/pedoman">Baca / Unduh Pedoman Magang SI</TautanBerkas>
+        <TautanBerkas className="btn garis" path={`${dasar}/pedoman`}>Baca atau unduh pedoman magang SI</TautanBerkas>
       </header>
       <Tabs items={TAB} />
-      {error ? <p className="pesan galat" role="alert">{error.message}</p> : isi ?? <p className="kosong">Halaman tidak ditemukan.</p>}
+      {error ? <GagalDokumen muat={muat}>Dokumen belum bisa dimuat. {error.message}</GagalDokumen> : !data ? <Muat /> : !data.ada_magang ? (
+        <section className="dok-blok">
+          <h2>Belum ada magang yang berjalan</h2>
+          <p>Dokumen dapat dikumpulkan setelah pengajuan konversi SKS Anda dikirim.</p>
+          <Link className="btn isi" to="/konversi-sks">Ke konversi SKS</Link>
+        </section>
+      ) : (
+        <>
+          {data.batas_lewat && <p className="banner-peringatan">Batas pengumpulan sudah lewat. Hubungi Admin Prodi jika ada dokumen yang perlu diperbaiki.</p>}
+          {{
+            ringkasan: <Gambaran data={data} />,
+            monitoring: <Gambaran data={data} monitoring />,
+            logbook: <BlokDokumen data={data} jenis="logbook" muat={muat}><p>Logbook bersifat opsional. Gunakan format perusahaan tempat Anda magang.</p></BlokDokumen>,
+            'laporan-akhir': <LaporanAkhir data={data} muat={muat} />,
+            'dokumen-mitra': (
+              <>
+                <BlokDokumen data={data} jenis="nilai_mitra" muat={muat}><p>Unggah hasil penilaian mitra secara terpisah dari laporan akhir.</p></BlokDokumen>
+                <BlokDokumen data={data} jenis="sertifikat" muat={muat}><p>Unggah sertifikat magang dari perusahaan.</p></BlokDokumen>
+              </>
+            ),
+          }[tab] ?? <p>Halaman dokumen tidak ditemukan.</p>}
+        </>
+      )}
     </div>
   );
 }

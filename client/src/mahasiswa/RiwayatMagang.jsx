@@ -1,14 +1,24 @@
 import Tabel from '../components/Tabel.jsx';
 import { useOutletContext } from 'react-router-dom';
-import { unduhBerkas, useApi } from '../api';
+import { useApi } from '../api';
 import Badge from '../components/Badge.jsx';
 import TautanBerkas from '../components/Berkas.jsx';
 import Muat from '../components/Muat.jsx';
-import { beritahu } from '../components/Pemberitahuan.jsx';
-import { rentang, tanggalAngka } from '../format';
+import UnduhBerkas from '../components/UnduhBerkas.jsx';
+import { GagalDokumen } from '../components/Dokumen.jsx';
+import { EMAIL_PRODI } from '../konfigurasi';
+import { durasi, rentang, tanggalAngka } from '../format';
 import './mahasiswa.css';
 
-const unduh = (path, nama) => unduhBerkas(path, nama).catch((e) => beritahu({ jenis: 'galat', judul: 'Berkas tidak dapat diunduh', teks: e.message }));
+function AksiArsip({ item, jenis, path, nama }) {
+  const label = `${jenis} · ${item.nama_perusahaan} · ${labelPeriode(item)}`;
+  return (
+    <div className="dok-aksi">
+      <TautanBerkas className="btn garis" path={path} label={`Lihat ${label}`}>Lihat</TautanBerkas>
+      <UnduhBerkas className="btn garis" path={path} nama={nama} label={label}>Unduh PDF</UnduhBerkas>
+    </div>
+  );
+}
 
 function labelPeriode(item) {
   const parts = [];
@@ -19,41 +29,42 @@ function labelPeriode(item) {
 
 export default function RiwayatMagang() {
   const { me } = useOutletContext();
-  const { data, error } = useApi('/mahasiswa/riwayat-magang');
+  const { data, error, muat } = useApi('/mahasiswa/riwayat-magang');
   const terkunci = Boolean(data?.akun_terkunci ?? me?.akun_terkunci);
 
   return (
-    <div className="halaman">
-      <header className="halaman-kepala masuk">
+    <div className="halaman dok">
+      <header className="halaman-kepala">
         <div>
           <h1 className="judul">Riwayat Magang Mahasiswa</h1>
-          <p className="sub">Arsip informasi periode magang, perusahaan, surat rekomendasi & konversi, serta nilai magang Anda.</p>
+          <p className="sub">Lihat pelaksanaan magang, surat, nilai dan konversi SKS untuk setiap periode.</p>
         </div>
       </header>
 
       {terkunci && (
         <p className="banner-peringatan" role="status">
-          <strong>Akun terkunci (Mode Baca)</strong>
-          Periode magang ke-2 Anda telah berstatus selesai. Seluruh menu lain dinonaktifkan dan Anda hanya dapat mengakses Riwayat Magang Mahasiswa secara read-only.
+          <strong>Akun terkunci setelah periode magang kedua selesai</strong>
+          Anda tetap dapat melihat dan mengunduh arsip. Jika ada data yang keliru, hubungi
+          {' '}<a className="dok-tautan" href={`mailto:${EMAIL_PRODI}`}>Prodi Sistem Informasi di {EMAIL_PRODI}</a> dan sebutkan periode serta data yang perlu diperiksa.
         </p>
       )}
 
       {error ? (
-        <p className="pesan galat" role="alert">{error.message}</p>
+        <GagalDokumen muat={muat}>Arsip belum bisa dimuat. {error.message}</GagalDokumen>
       ) : !data ? (
         <Muat />
       ) : data.daftar.length === 0 && data.riwayat_manual.length === 0 ? (
-        <section className="kartu masuk">
+        <section className="dok-blok">
           <p className="kosong">Belum ada riwayat pengajuan atau pelaksanaan magang.</p>
         </section>
       ) : (
         <>
           {data.daftar.map((item) => (
-            <section key={item.id} className="kartu masuk" style={{ marginBottom: 16 }}>
-              <div className="kartu-kepala">
+            <section key={item.id} className="dok-arsip">
+              <div className="dok-baris">
                 <div>
                   <h2>{item.nama_perusahaan}</h2>
-                  <p className="catatan-kecil" style={{ marginTop: 2 }}>
+                  <p className="sub">
                     {labelPeriode(item)}
                     {item.nama_periode ? ` (${item.nama_periode})` : ''}
                   </p>
@@ -61,18 +72,17 @@ export default function RiwayatMagang() {
                 <Badge nilai={item.penerimaan?.status ?? item.status_rekomendasi} />
               </div>
 
-              <dl className="kv-grid" style={{ marginTop: 12 }}>
-                <div className="kv"><dt>Periode Magang</dt><dd>{labelPeriode(item)}</dd></div>
-                <div className="kv"><dt>Tempat / Perusahaan Magang</dt><dd>{item.nama_perusahaan}</dd></div>
-                <div className="kv"><dt>Posisi</dt><dd>{item.posisi ?? '–'}</dd></div>
-                <div className="kv"><dt>Rentang Pelaksanaan</dt><dd>{item.tgl_mulai && item.tgl_selesai ? rentang(item.tgl_mulai, item.tgl_selesai) : '–'}</dd></div>
-                <div className="kv"><dt>Dosen Pendamping</dt><dd>{item.konversi?.dosen_pendamping ?? '–'}</dd></div>
-                <div className="kv"><dt>Total SKS Konversi</dt><dd>{item.konversi ? `${item.konversi.total_sks} SKS` : '–'}</dd></div>
+              <dl className="dok-meta">
+                <div><dt>Posisi</dt><dd>{item.posisi ?? '–'}</dd></div>
+                <div><dt>Pelaksanaan</dt><dd>{item.tgl_mulai && item.tgl_selesai
+                  ? `${rentang(item.tgl_mulai, item.tgl_selesai)} (${durasi(item.tgl_mulai, item.tgl_selesai)})` : '–'}</dd></div>
+                <div><dt>Dosen pendamping</dt><dd>{item.konversi?.dosen_pendamping ?? '–'}</dd></div>
+                <div><dt>Total konversi</dt><dd>{item.konversi ? `${item.konversi.total_sks} SKS` : '–'}</dd></div>
               </dl>
 
-              <h3 className="seksi">Arsip Bukti Surat</h3>
-              <ul className="daftar-dok">
-                <li>
+              <h3 className="dok-judul">Arsip Bukti Surat</h3>
+              <ul className="dok-daftar">
+                <li className="dok-baris">
                   <span>
                     Surat Rekomendasi
                     {item.surat_rekomendasi
@@ -80,15 +90,13 @@ export default function RiwayatMagang() {
                       : ` · ${item.nomor_rekomendasi} (belum terbit)`}
                   </span>
                   {item.surat_rekomendasi ? (
-                    <span style={{ display: 'flex', gap: 8 }}>
-                      <TautanBerkas className="btn garis kecil" path={`/mahasiswa/rekomendasi/${item.id}/surat`}>Lihat</TautanBerkas>
-                      <button type="button" className="btn isi kecil" onClick={() => unduh(`/mahasiswa/rekomendasi/${item.id}/surat`, `Surat Rekomendasi ${item.surat_rekomendasi.nomor_surat.replaceAll('/', '-')}.pdf`)}>Unduh PDF</button>
-                    </span>
+                    <AksiArsip item={item} jenis="surat rekomendasi" path={`/mahasiswa/rekomendasi/${item.id}/surat`}
+                      nama={`Surat Rekomendasi ${item.surat_rekomendasi.nomor_surat.replaceAll('/', '-')}.pdf`} />
                   ) : (
                     <Badge nilai={item.status_rekomendasi} />
                   )}
                 </li>
-                <li>
+                <li className="dok-baris">
                   <span>
                     Surat Konversi SKS
                     {item.konversi?.surat_konversi
@@ -100,44 +108,41 @@ export default function RiwayatMagang() {
                           : ' · Belum diajukan'}
                   </span>
                   {item.konversi?.surat_konversi ? (
-                    <span style={{ display: 'flex', gap: 8 }}>
-                      <TautanBerkas className="btn garis kecil" path={`/mahasiswa/konversi/${item.konversi.id}/surat`}>Lihat</TautanBerkas>
-                      <button type="button" className="btn isi kecil" onClick={() => unduh(`/mahasiswa/konversi/${item.konversi.id}/surat`, `Surat Konversi ${item.konversi.surat_konversi.nomor_surat.replaceAll('/', '-')}.pdf`)}>Unduh PDF</button>
-                    </span>
+                    <AksiArsip item={item} jenis="surat konversi SKS" path={`/mahasiswa/konversi/${item.konversi.id}/surat`}
+                      nama={`Surat Konversi ${item.konversi.surat_konversi.nomor_surat.replaceAll('/', '-')}.pdf`} />
                   ) : (
                     item.konversi && <Badge nilai={item.konversi.status} />
                   )}
                 </li>
                 {item.penerimaan?.surat_penerimaan && (
-                  <li>
+                  <li className="dok-baris">
                     <span>Surat Penerimaan Perusahaan</span>
-                    <TautanBerkas className="btn garis kecil" path={`/mahasiswa/penerimaan/${item.penerimaan.id}/surat-penerimaan`}>Lihat</TautanBerkas>
+                    <AksiArsip item={item} jenis="surat penerimaan perusahaan" path={`/mahasiswa/penerimaan/${item.penerimaan.id}/surat-penerimaan`}
+                      nama={`Surat Penerimaan ${item.nama_perusahaan}.pdf`} />
                   </li>
                 )}
               </ul>
 
-              <h3 className="seksi">Nilai Magang</h3>
+              <h3 className="dok-judul">Nilai Magang</h3>
               {item.nilai_magang ? (
-                <ul className="daftar-dok">
-                  <li>
+                <ul className="dok-daftar">
+                  <li className="dok-baris">
                     <span>
                       Nilai Akhir Mitra ({item.nilai_magang.nama_berkas})
                       {item.nilai_magang.diperiksa_pada ? ` · diperiksa ${tanggalAngka(item.nilai_magang.diperiksa_pada)}` : ''}
                     </span>
-                    <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <Badge nilai={item.nilai_magang.status} />
-                      <TautanBerkas className="btn garis kecil" path={`/mahasiswa/riwayat-magang/${item.nilai_magang.id_penerimaan}/nilai`}>Lihat</TautanBerkas>
-                      <button type="button" className="btn isi kecil" onClick={() => unduh(`/mahasiswa/riwayat-magang/${item.nilai_magang.id_penerimaan}/nilai`, item.nilai_magang.nama_berkas)}>Unduh PDF</button>
-                    </span>
+                    <Badge nilai={item.nilai_magang.status} />
+                    <AksiArsip item={item} jenis="nilai akhir mitra" path={`/mahasiswa/riwayat-magang/${item.nilai_magang.id_penerimaan}/nilai`}
+                      nama={item.nilai_magang.nama_berkas} />
                   </li>
                 </ul>
               ) : (
-                <p className="kosong">Belum ada berkas nilai magang yang diunggah.</p>
+                <p className="sub">Belum ada berkas nilai magang yang diunggah.</p>
               )}
 
               {item.konversi?.matkul?.length > 0 && (
                 <>
-                  <h3 className="seksi">Mata Kuliah Konversi</h3>
+                  <h3 className="dok-judul">Mata Kuliah Konversi</h3>
                   <Tabel>
                     <table>
                       <thead><tr><th>Kode</th><th>Mata Kuliah</th><th>Semester</th><th>SKS Diakui</th></tr></thead>
@@ -159,7 +164,7 @@ export default function RiwayatMagang() {
           ))}
 
           {data.riwayat_manual.length > 0 && (
-            <section className="kartu masuk">
+            <section className="dok-blok">
               <h2>Riwayat Magang Tercatat Lainnya</h2>
               <Tabel style={{ marginTop: 12 }}>
                 <table>

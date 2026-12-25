@@ -28,7 +28,8 @@ import KategoriPerusahaan from './admin/KategoriPerusahaan.jsx';
 import TemplateSurat from './admin/TemplateSurat.jsx';
 import DosenShell from './dosen/DosenShell.jsx';
 import { DashboardDosen, DaftarBimbingan, DetailBimbingan } from './dosen/Bimbingan.jsx';
-import { DaftarMonitoring as MonitoringDosen, DetailDokumen, RiwayatMonitoring } from './dosen/Monitoring.jsx';
+import DetailDokumen from './dosen/DetailDokumen.jsx';
+import { DaftarMonitoring as MonitoringDosen, RiwayatMonitoring } from './dosen/Monitoring.jsx';
 import ProfilDosen from './dosen/Profil.jsx';
 
 const rute = createRoutesFromElements(

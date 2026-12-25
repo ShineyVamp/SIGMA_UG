@@ -1,167 +1,208 @@
-import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
-import ProgresDokumen from '../components/ProgresDokumen.jsx';
-import Tabel from '../components/Tabel.jsx';
-import Muat from '../components/Muat.jsx';
-// PERAN: ADMIN PRODI — monitoring magang (hanya baca). Admin memantau pengumpulan dokumen akhir mahasiswa; pemeriksaan dokumen
-// dilakukan Dosen Pendamping (FR-14), jadi halaman ini tidak punya tombol setujui/tolak.
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useApi } from '../api';
 import Badge from '../components/Badge.jsx';
+import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
+import { GagalDokumen, JENIS, Persetujuan, statusDokumen, waktuDokumen } from '../components/Dokumen.jsx';
+import Muat from '../components/Muat.jsx';
 import DaftarPratinjau from '../components/Pratinjau.jsx';
 import RiwayatStatus from '../components/RiwayatStatus.jsx';
-import { tanggalAngka, tanggalPanjang } from '../format';
+import { rentang, tanggalPanjang } from '../format';
 
-const STATUS_MAGANG = { berjalan: ['Berjalan', 'kuning'], selesai: ['Selesai', 'hijau'] };
-const STATUS_DOK = { belum_lengkap: ['Belum Lengkap', 'merah'], menunggu: ['Menunggu Pemeriksaan', 'kuning'], selesai: ['Selesai Diperiksa', 'hijau'] };
-const Lencana = ({ peta, nilai }) => <span className={`badge ${peta[nilai][1]}`}>{peta[nilai][0]}</span>;
+const MAGANG = { berjalan: 'Berjalan', selesai: 'Selesai' };
+const DOKUMEN = { belum_lengkap: 'Belum lengkap', menunggu: 'Menunggu pemeriksaan', selesai: 'Selesai diperiksa' };
+
+function StatusDokumen({ nilai }) {
+  return <Badge nilai={nilai === 'belum_lengkap' ? 'perlu_perbaikan' : nilai} label={DOKUMEN[nilai]} />;
+}
+
+function Ringkasan({ stat }) {
+  return (
+    <details className="dok-stat">
+      <summary>Ringkasan seluruh mahasiswa dan berkas</summary>
+      <p>Angka ini mencakup semua data sebelum penyaringan.</p>
+      <dl className="dok-meta">
+        <div><dt>Mahasiswa magang</dt><dd>{stat.total} mahasiswa</dd></div>
+        <div><dt>Magang berjalan</dt><dd>{stat.berjalan} mahasiswa</dd></div>
+        <div><dt>Belum mengunggah dokumen wajib apa pun</dt><dd>{stat.menunggu_pengumpulan} mahasiswa</dd></div>
+        <div><dt>Unggahan wajib belum lengkap</dt><dd>{stat.belum_lengkap} mahasiswa</dd></div>
+        <div><dt>Menunggu pemeriksaan dosen</dt><dd>{stat.menunggu_pemeriksaan} berkas</dd></div>
+        <div><dt>Sudah disetujui</dt><dd>{stat.selesai_diperiksa} berkas</dd></div>
+      </dl>
+      <p className="dok-teks">Mahasiswa yang belum mengunggah satu pun dokumen wajib termasuk dalam jumlah unggahan belum lengkap.
+        Untuk menemukannya, periksa status Belum lengkap dan Menunggu pemeriksaan. Logbook opsional juga bisa menunggu pemeriksaan.</p>
+      <div className="dok-aksi">
+        <Link to="/admin/monitoring?dokumen=belum_lengkap" className="dok-tautan">Lihat status Belum lengkap</Link>
+        <Link to="/admin/monitoring?dokumen=menunggu" className="dok-tautan">Lihat status Menunggu pemeriksaan</Link>
+      </div>
+    </details>
+  );
+}
 
 export function DaftarMonitoring() {
   const [params, setParams] = useSearchParams();
-  const [{ cari, halaman }, saringDaftar] = useFilterDaftar({ cari: '', halaman: 1 });
-  const magang = Object.hasOwn(STATUS_MAGANG, params.get('magang')) ? params.get('magang') : 'semua';
-  const dokumen = Object.hasOwn(STATUS_DOK, params.get('dokumen')) ? params.get('dokumen') : 'semua';
-  const { data, error } = useApi(`/admin/monitoring?q=${encodeURIComponent(cari)}&magang=${magang}&dokumen=${dokumen}&halaman=${halaman}`);
+  const [{ cari, halaman }, saring] = useFilterDaftar({ cari: '', halaman: 1 });
+  const magang = Object.hasOwn(MAGANG, params.get('magang')) ? params.get('magang') : 'semua';
+  const dokumen = Object.hasOwn(DOKUMEN, params.get('dokumen')) ? params.get('dokumen') : 'semua';
+  const { data, error, muat } = useApi(`/admin/monitoring?q=${encodeURIComponent(cari)}&magang=${magang}&dokumen=${dokumen}&halaman=${halaman}`);
   const detail = useDetailDaftar(data);
-  const s = data?.stat;
-  const kartu = [['Total Mahasiswa Magang', s?.total], ['Magang Berjalan', s?.berjalan], ['Menunggu Pengumpulan', s?.menunggu_pengumpulan], ['Dokumen Belum Lengkap', s?.belum_lengkap], ['Menunggu Pemeriksaan', s?.menunggu_pemeriksaan], ['Selesai Diperiksa', s?.selesai_diperiksa]];
-  const saring = (nama) => (e) => {
-    const nilai = e.target.value;
-    if (nama === 'cari') return saringDaftar({ cari: nilai, halaman: 1 });
+  const jumlahHalaman = data ? Math.max(1, Math.ceil(data.total / data.per_halaman)) : 1;
+  const aktif = cari || magang !== 'semua' || dokumen !== 'semua';
+
+  function pilih(nama, nilai) {
     const filter = new URLSearchParams(params);
     if (nilai === 'semua') filter.delete(nama);
     else filter.set(nama, nilai);
     setParams(filter, { replace: true, state: { filter: { cari, halaman: 1 } } });
-  };
-  const jumlahHalaman = data ? Math.max(1, Math.ceil(data.total / data.per_halaman)) : 1;
+  }
 
   return (
-    <div className="halaman admin-lebar">
-      <header className="masuk">
+    <div className="halaman dok admin-lebar">
+      <header>
         <h1 className="judul">Monitoring Magang</h1>
-        <p className="sub">Pantau pelaksanaan magang dan kelengkapan dokumen akhir mahasiswa yang konversinya sudah disetujui.</p>
+        <p className="sub">Pantau mahasiswa yang konversinya disetujui. Dosen pendamping memeriksa dokumen akhir.</p>
       </header>
-      <section className="ringkas-grid">
-        {kartu.map(([label, angka]) => <div key={label} className="stat-kartu"><span className="angka">{angka ?? '–'}</span><span>{label}</span></div>)}
-      </section>
-
-      <section className="kartu">
-        <div className="alat-tabel">
-          <input type="search" placeholder="Cari nama, NPM, perusahaan, atau dosen…" aria-label="Cari mahasiswa" value={cari} onChange={saring('cari')} />
-          <select aria-label="Status pelaksanaan" value={magang} onChange={saring('magang')}>
-            <option value="semua">Semua Status Pelaksanaan</option><option value="berjalan">Berjalan</option><option value="selesai">Selesai</option>
+      <div className="dok-filter filter-admin">
+        <label>Cari nama, NPM, perusahaan atau dosen
+          <input type="search" value={cari} onChange={(e) => saring({ cari: e.target.value, halaman: 1 })} />
+        </label>
+        <label>Status pelaksanaan
+          <select value={magang} onChange={(e) => pilih('magang', e.target.value)}>
+            <option value="semua">Semua</option>
+            {Object.entries(MAGANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <select aria-label="Status dokumen" value={dokumen} onChange={saring('dokumen')}>
-            <option value="semua">Semua Status Dokumen</option><option value="belum_lengkap">Belum Lengkap</option><option value="menunggu">Menunggu Pemeriksaan</option><option value="selesai">Selesai Diperiksa</option>
+        </label>
+        <label>Status dokumen
+          <select value={dokumen} onChange={(e) => pilih('dokumen', e.target.value)}>
+            <option value="semua">Semua</option>
+            {Object.entries(DOKUMEN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-        </div>
-        {dokumen === 'belum_lengkap' && (
-          <p className="banner-info">Daftar ini menampilkan status Belum Lengkap. Angka di ringkasan menghitung semua mahasiswa yang belum mengunggah seluruh dokumen wajib, termasuk yang sedang menunggu pemeriksaan.</p>
-        )}
-        {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.data.length === 0 ? (
-          <p className="kosong">Belum ada data monitoring yang cocok.</p>
-        ) : (
-          <>
-            <Tabel>
-              <table>
-                <thead><tr><th>Nama Mahasiswa</th><th>NPM</th><th>Perusahaan</th><th>Periode Magang</th><th>Dosen Pendamping</th><th>Kelengkapan Dokumen</th><th>Status Pelaksanaan</th><th><span className="sr">Aksi</span></th></tr></thead>
-                <tbody>
-                  {data.data.map((x) => (
-                    <tr key={x.id}>
-                      <td>{x.nama}</td><td>{x.npm}</td><td>{x.perusahaan}</td>
-                      <td>{tanggalAngka(x.tgl_mulai)} – {tanggalAngka(x.tgl_selesai)}</td>
-                      <td>{x.dosen ?? <span className="badge kuning">Belum ditugaskan</span>}</td>
-                      <td>
-                        <ProgresDokumen {...x.progres} nama={x.nama} />
-                        <small className="kecil-abu">{x.progres.disetujui}/{x.progres.total} disetujui · <Lencana peta={STATUS_DOK} nilai={x.status_dokumen} /></small>
-                      </td>
-                      <td><Lencana peta={STATUS_MAGANG} nilai={x.status_magang} /></td>
-                      <td><Link className="btn garis kecil" to={`/admin/monitoring/${x.id}`} {...detail(`baris-${x.id}`)}>Detail</Link></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Tabel>
-            <div className="halaman-nav">
-              <span>{data.total} mahasiswa · Halaman {data.halaman} dari {jumlahHalaman}</span>
-              <div className="kanan">
-                <button className="btn garis kecil" disabled={data.halaman <= 1} onClick={() => saringDaftar({ halaman: data.halaman - 1 })}>Sebelumnya</button>
-                <button className="btn garis kecil" disabled={data.halaman >= jumlahHalaman} onClick={() => saringDaftar({ halaman: data.halaman + 1 })}>Berikutnya</button>
+        </label>
+        <button className="btn garis" disabled={!aktif} onClick={() => setParams({}, { replace: true, state: null })}>Hapus filter</button>
+      </div>
+      {error ? <GagalDokumen muat={muat}>{error.message}</GagalDokumen> : !data ? <Muat /> : (
+        <>
+          <Ringkasan stat={data.stat} />
+          <section>
+            <h2>{data.total} mahasiswa</h2>
+            {dokumen === 'belum_lengkap' && <p className="sub">Masih ada dokumen wajib yang belum disetujui dan tidak ada berkas yang sedang diperiksa. Periksa juga status Menunggu pemeriksaan untuk melihat mahasiswa lain yang mungkin belum melengkapi unggahan.</p>}
+            {!data.data.length && <p className="kosong">{aktif ? 'Tidak ada hasil. Ubah pencarian atau hapus filter.' : 'Belum ada mahasiswa yang bisa dipantau.'}</p>}
+            <ul className="dok-daftar">
+              {data.data.map((x) => (
+                <li className="dok-baris-data pantau" key={x.id}>
+                  <div>
+                    <strong>{x.nama}</strong>
+                    <p>{x.npm} · Magang {MAGANG[x.status_magang].toLowerCase()}</p>
+                    <p>Dosen · {x.dosen ?? 'Belum ditugaskan'}</p>
+                  </div>
+                  <div>{x.perusahaan}<p>{rentang(x.tgl_mulai, x.tgl_selesai)}</p></div>
+                  <div>
+                    <StatusDokumen nilai={x.status_dokumen} />
+                    <Persetujuan {...x.progres} nama={x.nama} />
+                  </div>
+                  <Link className="btn garis" to={`/admin/monitoring/${x.id}`} {...detail(`baris-${x.id}`)}>
+                    Detail<span className="sr"> {x.nama} · {x.npm}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {data.total > 0 && (
+              <div className="halaman-nav">
+                <span>Halaman {data.halaman} dari {jumlahHalaman}</span>
+                <div className="kanan">
+                  <button className="btn garis" disabled={data.halaman <= 1} onClick={() => saring({ halaman: data.halaman - 1 })}>Sebelumnya</button>
+                  <button className="btn garis" disabled={data.halaman >= jumlahHalaman} onClick={() => saring({ halaman: data.halaman + 1 })}>Berikutnya</button>
+                </div>
               </div>
-            </div>
-          </>
-        )}
-      </section>
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }
 
-const DOK_BADGE = { belum_diunggah: 'belum_diunggah', menunggu: 'menunggu', disetujui: 'disetujui', perlu_perbaikan: 'perlu_perbaikan' };
-const DOK_LABEL = { menunggu: 'Menunggu Pemeriksaan', disetujui: 'Disetujui', belum_diunggah: 'Belum Diunggah', perlu_perbaikan: 'Perlu Perbaikan' };
+function BerkasMahasiswa({ id, dokumen: d }) {
+  const nama = JENIS[d.jenis];
+  return (
+    <section className="dok-blok" id={d.jenis} tabIndex={-1}>
+      <div className="dok-baris"><h2>{nama}</h2><Badge nilai={statusDokumen(d)} /></div>
+      {d.status === 'belum_diunggah' ? <p>{d.wajib ? 'Mahasiswa belum mengunggah dokumen wajib ini.' : 'Dokumen opsional belum diunggah.'}</p> : (
+        <>
+          {d.catatan_dosen && <div className="dok-revisi"><strong>Catatan dosen</strong><p>{d.catatan_dosen}</p></div>}
+          <dl className="dok-waktu">
+            <div><dt>Diunggah</dt><dd>{waktuDokumen(d.diunggah_pada)}</dd></div>
+            <div><dt>Diperiksa oleh</dt><dd>{d.pemeriksa ?? 'Belum diperiksa'}</dd></div>
+            {d.diperiksa_pada && <div><dt>Diperiksa</dt><dd>{waktuDokumen(d.diperiksa_pada)}</dd></div>}
+            {d.jenis === 'laporan_akhir' && (
+              <div><dt>Pengesahan dosen</dt><dd>{d.ttd_digital ? 'Ditandatangani digital' : d.ada_ttd ? 'PDF bertanda tangan diunggah' : 'Belum ditandatangani'}</dd></div>
+            )}
+          </dl>
+          {d.berkas ? (
+            <>
+              <p>Unggahan mahasiswa · {d.berkas.nama}</p>
+              <DaftarPratinjau ringkas judulPanel="Unggahan mahasiswa"
+                berkas={[{ kunci: d.jenis, label: nama, nama: d.berkas.nama, path: `/admin/monitoring/${id}/dokumen/${d.jenis}` }]} />
+            </>
+          ) : <p>Tidak ada lampiran PDF.</p>}
+          <h3>Riwayat</h3>
+          <RiwayatStatus item={d.riwayat} />
+        </>
+      )}
+    </section>
+  );
+}
 
 export function DetailMonitoring() {
   const daftar = useKembaliDaftar('/admin/monitoring');
   const { id } = useParams();
-  const { data: k, error } = useApi(`/admin/monitoring/${id}`);
-  if (error) return <p className="sub" role="alert">{error.message}</p>;
+  const { hash, state } = useLocation();
+  const { data: k, error, muat } = useApi(`/admin/monitoring/${id}`);
+  useEffect(() => {
+    if (!k || !k.dokumen.some((d) => '#' + d.jenis === hash)) return;
+    const tujuan = document.getElementById(hash.slice(1));
+    if (!tujuan) return;
+    tujuan.focus({ preventScroll: true });
+    tujuan.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [k, hash]);
+
+  if (error) return <GagalDokumen muat={muat}>{error.message}</GagalDokumen>;
   if (!k) return <Muat />;
   const m = k.mahasiswa;
   const total = k.matkul.reduce((t, x) => t + x.sks_diakui, 0);
+  const wajib = k.dokumen.filter((d) => d.wajib);
+  const disetujui = wajib.filter((d) => d.status === 'disetujui').length;
+  const menunggu = k.dokumen.some((d) => d.status === 'menunggu');
+  const status = disetujui === wajib.length ? 'selesai' : menunggu ? 'menunggu' : 'belum_lengkap';
 
   return (
-    <div className="halaman admin-lebar">
-      <Link {...daftar} className="kembali">← Kembali ke Monitoring Magang</Link>
-      <header className="masuk">
+    <div className="halaman dok admin-lebar">
+      <Link {...daftar} className="kembali">Kembali ke monitoring magang</Link>
+      <header>
         <h1 className="judul">Detail Monitoring Magang</h1>
-        <p className="sub">{m.nama} · {m.npm}</p>
+        <p className="sub">{m.nama} · {m.npm} · {k.nama_perusahaan}</p>
       </header>
-
-      <div className="tiga-kartu">
-        <section className="kartu">
-          <h2>Profil Mahasiswa</h2>
-          <dl className="kv-polos satu-kolom">
-            <div><dt>Nama</dt><dd>{m.nama}</dd></div><div><dt>NPM</dt><dd>{m.npm}</dd></div>
-            <div><dt>Program Studi</dt><dd>Sistem Informasi</dd></div><div><dt>Email</dt><dd>{m.email}</dd></div>
-          </dl>
-        </section>
-        <section className="kartu">
-          <h2>Informasi Magang</h2>
-          <dl className="kv-polos satu-kolom">
-            <div><dt>Perusahaan</dt><dd>{k.nama_perusahaan}</dd></div><div><dt>Posisi</dt><dd>{k.posisi}</dd></div>
-            <div><dt>Periode</dt><dd>{tanggalPanjang(k.tgl_mulai)} s.d. {tanggalPanjang(k.tgl_selesai)}</dd></div>
-            <div><dt>Dosen pendamping</dt><dd>{k.dosen?.nama ?? <Link to={`/admin/penugasan/${k.id}`} className="aksi-kecil">Belum ditugaskan — Tugaskan</Link>}</dd></div>
-          </dl>
-        </section>
-        <section className="kartu">
-          <h2>Informasi Konversi</h2>
-          <dl className="kv-polos satu-kolom">
-            <div><dt>Status</dt><dd><Badge nilai="disetujui" /></dd></div>
-            <div><dt>Total SKS</dt><dd>{total} SKS</dd></div>
-            <div><dt>Nomor surat</dt><dd>{k.surat?.nomor_surat ?? '–'}</dd></div>
-            <div><dt>Disetujui</dt><dd>{k.disetujui_pada ? tanggalPanjang(k.disetujui_pada) : '–'}</dd></div>
-          </dl>
-        </section>
+      <div className="dok-sorot">
+        <div className="dok-baris">
+          <Persetujuan nama={m.nama} disetujui={disetujui} total={wajib.length} />
+          <StatusDokumen nilai={status} />
+        </div>
+        <nav className="dok-pintasan" aria-label="Langsung ke dokumen">
+          {k.dokumen.map((d) => (
+            <Link key={d.jenis} className="dok-tautan" to={`#${d.jenis}`} state={state} replace>
+              {JENIS[d.jenis]} <Badge nilai={statusDokumen(d)} />
+            </Link>
+          ))}
+        </nav>
       </div>
-
-      <div className="dua-kolom-admin rata">
-        {k.dokumen.map((d) => (
-          <section key={d.jenis} className="kartu">
-            <div className="kartu-kepala"><h2>{d.label}</h2><Badge nilai={DOK_BADGE[d.status] ?? d.status} label={DOK_LABEL[d.status]} /></div>
-            {d.status === 'belum_diunggah' ? <p className="kosong">{d.wajib ? 'Mahasiswa belum mengunggah dokumen ini.' : 'Dokumen opsional, belum diunggah.'}</p> : (
-              <>
-                <dl className="kv-polos">
-                  <div><dt>Tanggal unggah</dt><dd>{tanggalAngka(d.diunggah_pada)}</dd></div>
-                  <div><dt>Diperiksa oleh</dt><dd>{d.pemeriksa ?? '–'}</dd></div>
-                  <div><dt>Tanggal pemeriksaan</dt><dd>{d.diperiksa_pada ? tanggalAngka(d.diperiksa_pada) : '–'}</dd></div>
-                  {d.jenis === 'laporan_akhir' && <div><dt>Pengesahan laporan</dt><dd>{d.ttd_digital ? 'Ditandatangani digital' : d.ada_ttd ? 'PDF bertanda tangan diunggah' : 'Belum ditandatangani'}</dd></div>}
-                </dl>
-                {d.catatan_dosen && <p className="banner-peringatan" style={{ marginTop: 10 }}><strong>Catatan dosen</strong>{d.catatan_dosen}</p>}
-                <DaftarPratinjau berkas={[{ kunci: d.jenis, label: d.label, nama: d.berkas?.nama, path: `/admin/monitoring/${k.id}/dokumen/${d.jenis}` }]} />
-                <h3 className="sub-judul">Riwayat</h3>
-                <RiwayatStatus item={d.riwayat} />
-              </>
-            )}
-          </section>
-        ))}
+      <dl className="dok-meta">
+        <div><dt>Profil mahasiswa</dt><dd>Sistem Informasi · {m.email}</dd></div>
+        <div><dt>Posisi dan periode</dt><dd>{k.posisi} · {rentang(k.tgl_mulai, k.tgl_selesai)}</dd></div>
+        <div><dt>Dosen pendamping</dt><dd>{k.dosen?.nama ?? <Link to={`/admin/penugasan/${k.id}`} className="dok-tautan">Tugaskan dosen</Link>}</dd></div>
+        <div><dt>Konversi SKS</dt><dd>{total} SKS · Disetujui{k.disetujui_pada && ` pada ${tanggalPanjang(k.disetujui_pada)}`} · {k.surat?.nomor_surat ?? 'Nomor surat belum tersedia'}</dd></div>
+      </dl>
+      <div className="dok-rincian">
+        {k.dokumen.map((d) => <BerkasMahasiswa key={`${k.id}-${d.jenis}`} id={k.id} dokumen={d} />)}
       </div>
     </div>
   );

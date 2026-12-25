@@ -7,7 +7,7 @@ export function useFilterDaftar(awal) {
   const navigate = useNavigate();
   const filter = { ...awal, ...state?.filter };
   function saring(perubahan) {
-    navigate({ pathname, search }, { replace: true, state: { filter: { ...filter, ...perubahan } } });
+    navigate({ pathname, search }, { replace: true, state: { daftar: state?.daftar, filter: { ...filter, ...perubahan } } });
   }
   return [filter, saring];
 }
@@ -20,10 +20,10 @@ export function useDetailDaftar(data) {
 
   useLayoutEffect(() => {
     if (!data || !pulihkan.current) return undefined;
-    const { id, y } = pulihkan.current;
+    const { id, y, pengganti } = pulihkan.current;
     const frame = requestAnimationFrame(() => {
       pulihkan.current = null;
-      const tombol = document.getElementById(id);
+      const tombol = document.getElementById(id) ?? (pengganti && document.getElementById(pengganti));
       if (!tombol) {
         document.querySelector('main input[type="search"]')?.focus();
         return;
@@ -31,19 +31,19 @@ export function useDetailDaftar(data) {
       window.scrollTo({ top: y, behavior: 'instant' });
       tombol.focus({ preventScroll: true });
       const rect = tombol.getBoundingClientRect();
-      if (rect.bottom <= 0 || rect.top >= window.innerHeight) {
-        tombol.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      if (rect.top < 80 || rect.bottom > window.innerHeight) {
+        tombol.scrollIntoView({ block: 'center', behavior: 'instant' });
       }
     });
     return () => cancelAnimationFrame(frame);
   }, [data]);
 
-  return (id) => ({
+  return (id, pengganti) => ({
     id,
-    state: { daftar: { key, pathname, search, filter: state?.filter } },
+    state: { daftar: { key, pathname, search, filter: state?.filter, induk: state?.daftar } },
     onClick(event) {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
-      posisi.set(key, { id, y: window.scrollY });
+      posisi.set(key, { id, pengganti, y: window.scrollY });
       if (posisi.size > 30) posisi.delete(posisi.keys().next().value);
     },
   });
@@ -54,5 +54,5 @@ export function useKembaliDaftar(defaultTo) {
   const asal = state?.daftar;
   useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [pathname]);
   if (asal?.pathname !== defaultTo.split('?')[0]) return { to: defaultTo };
-  return { to: asal.pathname + asal.search, state: { asal: asal.key, filter: asal.filter } };
+  return { to: asal.pathname + asal.search, state: { asal: asal.key, filter: asal.filter, daftar: asal.induk } };
 }

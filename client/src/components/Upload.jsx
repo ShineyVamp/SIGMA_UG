@@ -68,8 +68,8 @@ export default function Upload({ label, berkas, tautan, onPilih, onHapus, terkun
             </div>
             <div className="berkas-aksi">
               <span className="badge hijau" role="status">{proses || (seret && !diblokir ? 'Lepas untuk mengganti' : 'Terunggah')}</span>
-              {tautan && <TautanBerkas className="aksi-kecil" path={tautan}>Lihat</TautanBerkas>}
-              {!terkunci && <button type="button" className="aksi-kecil" disabled={diblokir} onClick={bukaPemilih}>Ganti</button>}
+              {tautan && <TautanBerkas className="aksi-kecil" label={`Lihat unggahan ${label}`} path={tautan}>Lihat</TautanBerkas>}
+              {!terkunci && <button type="button" className="aksi-kecil" disabled={diblokir} aria-label={`Ganti ${label}`} onClick={bukaPemilih}>Ganti</button>}
               {!terkunci && onHapus && (
                 <button type="button" className="aksi-kecil hapus" disabled={diblokir}
                   onClick={() => { setGalat(null); onHapus(); }}>Hapus</button>
@@ -79,7 +79,7 @@ export default function Upload({ label, berkas, tautan, onPilih, onHapus, terkun
         ) : (
           <>
             <p role="status">{proses || (terkunci ? 'Unggahan terkunci' : 'Seret PDF ke sini (maks. 2 MB)')}</p>
-            <button type="button" className="btn garis kecil" disabled={diblokir} onClick={bukaPemilih}>Pilih File</button>
+            <button type="button" className="btn garis kecil" disabled={diblokir} aria-label={`Pilih File ${label}`} onClick={bukaPemilih}>Pilih File</button>
           </>
         )}
       </div>

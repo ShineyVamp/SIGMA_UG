@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { bukaBerkas } from '../api';
 
 // Tombol yang membuka PDF dari API (butuh token). Menggantikan <a href="/api/...">.
-export default function TautanBerkas({ path, className, style, children }) {
+export default function TautanBerkas({ path, className, style, children, label }) {
   const [gagal, setGagal] = useState(null);
   async function buka() {
     setGagal(null);
@@ -14,7 +14,7 @@ export default function TautanBerkas({ path, className, style, children }) {
   }
   return (
     <>
-      <button type="button" className={className} style={style} onClick={buka}>{children}</button>
+      <button type="button" aria-label={label} className={className} style={style} onClick={buka}>{children}</button>
       {gagal && <span className="pesan galat" role="alert">{gagal}</span>}
     </>
   );

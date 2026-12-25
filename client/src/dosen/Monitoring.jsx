@@ -1,218 +1,151 @@
-import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
-import { TabPanel } from '../components/Tabs.jsx';
-import Tabel from '../components/Tabel.jsx';
-import Muat from '../components/Muat.jsx';
-// PERAN: DOSEN PENDAMPING — monitoring dan pemeriksaan dokumen akhir per jenis (FR-14) serta pengesahan laporan akhir (FR-15).
-import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { api, useAksi, useApi } from '../api';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useApi } from '../api';
 import Badge from '../components/Badge.jsx';
-import Dialog from '../components/Dialog.jsx';
-import TautanBerkas from '../components/Berkas.jsx';
-import DaftarPratinjau from '../components/Pratinjau.jsx';
-import RiwayatStatus from '../components/RiwayatStatus.jsx';
-import { tanggalAngka, tanggalPanjang } from '../format';
+import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
+import { GagalDokumen, JENIS, waktuDokumen } from '../components/Dokumen.jsx';
+import Muat from '../components/Muat.jsx';
+import { TabPanel } from '../components/Tabs.jsx';
 
-const TAB = [['logbook', 'Logbook'], ['laporan_akhir', 'Laporan Akhir'], ['sertifikat', 'Sertifikat'], ['nilai_mitra', 'Nilai Akhir Mitra']];
-const STATUS = [['belum_diunggah', 'Belum Dikumpulkan'], ['menunggu', 'Menunggu Pemeriksaan'], ['perlu_perbaikan', 'Perlu Perbaikan'], ['menunggu_ulang', 'Menunggu Pemeriksaan Ulang'], ['disetujui', 'Disetujui']];
-const NAMA_STATUS = { ...Object.fromEntries(STATUS), belum_diunggah: 'Belum Dikumpulkan' };
-const StatusDok = ({ nilai }) => <Badge nilai={nilai} label={NAMA_STATUS[nilai]} />;
+const TAB = [['semua', 'Semua jenis'], ...Object.entries(JENIS)];
+const STATUS = {
+  semua: 'Semua status', periksa: 'Semua yang perlu diperiksa',
+  belum_diunggah: 'Belum dikumpulkan', menunggu: 'Menunggu pemeriksaan awal',
+  menunggu_ulang: 'Menunggu pemeriksaan ulang', perlu_perbaikan: 'Perlu perbaikan', disetujui: 'Disetujui',
+};
 
-export function DaftarMonitoring() {
-  const [{ jenis, cari, status }, saringDaftar] = useFilterDaftar({ jenis: 'logbook', cari: '', status: 'semua' });
-  const { data, error } = useApi(`/dosen/monitoring?jenis=${jenis}&q=${encodeURIComponent(cari)}&status=${status}`);
-  const detail = useDetailDaftar(data);
-  return (
-    <div className="halaman admin-lebar">
-      <header className="halaman-kepala masuk">
-        <div>
-          <h1 className="judul">Monitoring Magang</h1>
-          <p className="sub">Periksa dan pantau dokumen magang mahasiswa bimbingan Anda.</p>
-        </div>
-        <Link to="/dosen/riwayat" {...detail('riwayat-monitoring')} className="btn garis">Riwayat Monitoring</Link>
-      </header>
-      <section className="kartu">
-        <div className="alat-tabel">
-          <label style={{ flex: '1 1 320px' }}>Cari mahasiswa
-            <input type="search" placeholder="contoh: Zaki atau 10122001" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
-          </label>
-          <label>Status
-            <select value={status} onChange={(e) => saringDaftar({ status: e.target.value })}><option value="semua">Semua</option>{STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          </label>
-        </div>
-        <TabPanel label="Jenis dokumen" items={TAB} aktif={jenis}
-          onPilih={(jenis) => saringDaftar({ jenis })}>
-          {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? <p className="kosong">Tidak ada data yang cocok.</p> : (
-            <Tabel>
-              <table>
-                <thead><tr><th>No</th><th>Nama Mahasiswa</th><th>NPM</th><th>Perusahaan</th><th>{jenis === 'logbook' ? 'Logbook' : 'Nama File'}</th><th>Tanggal Pengumpulan</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
-                <tbody>
-                  {data.map((x, i) => (
-                    <tr key={x.id}>
-                      <td>{i + 1}</td><td>{x.nama}</td><td>{x.npm}</td><td>{x.nama_perusahaan}</td>
-                      <td>{x.nama_berkas ?? (x.status === 'belum_diunggah' ? '–' : 'Ringkasan tertulis')}</td>
-                      <td>{x.diunggah_pada ? tanggalAngka(x.diunggah_pada) : '–'}</td>
-                      <td><StatusDok nilai={x.status} /></td>
-                      <td><Link className="btn garis kecil" to={`/dosen/monitoring/${x.id}/${jenis}`} {...detail(`baris-${x.id}`)}>Detail</Link></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Tabel>
-          )}
-        </TabPanel>
-      </section>
-    </div>
-  );
+function cocok(x, cari) {
+  return `${x.nama ?? x.mahasiswa} ${x.npm}`.toLowerCase().includes(cari.trim().toLowerCase());
 }
 
-export function DetailDokumen() {
-  const daftar = useKembaliDaftar('/dosen/monitoring');
-  const { id, jenis } = useParams();
-  const { data: d, error, muat } = useApi(`/dosen/monitoring/${id}/${jenis}`);
-  const [dialog, setDialog] = useState(null); // 'setuju' | 'perbaikan' | 'ttd'
-  const [catatan, setCatatan] = useState('');
-  const [batas, setBatas] = useState('');
-  const input = useRef(null);
-  const { sibuk, galat, jalan } = useAksi(muat);
+function useAntrean(jenis) {
+  const path = (tipe) => jenis === 'semua' || jenis === tipe ? `/dosen/monitoring?jenis=${tipe}` : null;
+  const logbook = useApi(path('logbook'));
+  const laporan = useApi(path('laporan_akhir'));
+  const nilai = useApi(path('nilai_mitra'));
+  const sertifikat = useApi(path('sertifikat'));
+  const sumber = { logbook, laporan_akhir: laporan, nilai_mitra: nilai, sertifikat };
+  if (jenis !== 'semua') return sumber[jenis];
+  const daftar = Object.values(sumber);
+  const gagal = daftar.filter((x) => x.error);
+  if (gagal.length) return { error: gagal[0].error, muat: () => gagal.forEach((x) => x.muat()) };
+  if (daftar.some((x) => !x.data)) return {};
+  const data = daftar.flatMap((x) => x.data).sort((a, b) => (b.diunggah_pada ?? '').localeCompare(a.diunggah_pada ?? ''));
+  return { data };
+}
 
-  if (error) return <p className="sub" role="alert">{error.message}</p>;
-  if (!d) return <Muat />;
-  const laporan = jenis === 'laporan_akhir';
-  const periksa = (body, pesan) => jalan(async () => { await api(`/dosen/bimbingan/${id}/dokumen/${jenis}/periksa`, { method: 'POST', body }); setDialog(null); setCatatan(''); setBatas(''); }, pesan);
-  const tutup = () => setDialog(null);
-  const ttd = d.ttd;
+export function DaftarMonitoring() {
+  const [params, setParams] = useSearchParams();
+  const jenis = TAB.find(([key]) => params.get('jenis') === key)?.[0] ?? 'logbook';
+  const status = Object.hasOwn(STATUS, params.get('status')) ? params.get('status') : 'semua';
+  const [{ cari }, saring] = useFilterDaftar({ cari: '' });
+  const { data, error, muat } = useAntrean(jenis);
+  const detail = useDetailDaftar(data);
+  const hasil = data?.filter((x) => cocok(x, cari) && (status === 'periksa'
+    ? ['menunggu', 'menunggu_ulang'].includes(x.status)
+    : status === 'semua' || x.status === status));
+
+  const idBaris = (x) => x && `baris-${x.id}-${x.jenis}`;
+
+  function pilih(tipe, kondisi, pencarian = cari) {
+    const filter = { jenis: tipe };
+    if (kondisi !== 'semua') filter.status = kondisi;
+    setParams(filter, { replace: true, state: { filter: { cari: pencarian } } });
+  }
 
   return (
-    <div className="halaman admin-lebar">
-      <Link {...daftar} className="kembali">← Kembali ke Monitoring Magang</Link>
-      <section className="kartu profil-kepala masuk">
-        <div style={{ flex: 1 }}>
-          <h1 className="judul" style={{ fontSize: 20 }}>{d.mahasiswa.nama} · {d.mahasiswa.npm}</h1>
-          <p className="sub">Sistem Informasi · {d.nama_perusahaan} · {tanggalPanjang(d.tgl_mulai)} s.d. {tanggalPanjang(d.tgl_selesai)}</p>
+    <div className="halaman dok admin-lebar">
+      <header className="halaman-kepala">
+        <div>
+          <h1 className="judul">Monitoring Magang</h1>
+          <p className="sub">Periksa dokumen mahasiswa bimbingan Anda.</p>
         </div>
-        <StatusDok nilai={d.status} />
-      </section>
-      {galat && <p className="banner-galat" role="alert">{galat}</p>}
-
-      <div className="dua-kolom-admin">
-        <div className="kolom-samping">
-          <section className="kartu">
-            <h2>{laporan ? 'Informasi File Laporan' : `Detail ${d.label}`}</h2>
-            <dl className="kv-polos">
-              <div><dt>Tanggal pengiriman</dt><dd>{d.diunggah_pada ? tanggalAngka(d.diunggah_pada) : '–'}</dd></div>
-              <div><dt>Pemeriksaan terakhir</dt><dd>{d.diperiksa_pada ? tanggalAngka(d.diperiksa_pada) : '–'}</dd></div>
-            </dl>
-            {d.status === 'belum_diunggah' && <p className="kosong" style={{ marginTop: 12 }}>Mahasiswa belum mengumpulkan dokumen ini.</p>}
-            {d.ada_berkas && <DaftarPratinjau berkas={[{ kunci: d.jenis, label: d.label, nama: d.nama_berkas, path: `/dosen/bimbingan/${id}/dokumen/${jenis}` }]} />}
-          </section>
-          <section className="kartu">
-            <h2>Riwayat</h2>
-            {d.riwayat.length === 0 ? <p className="kosong">Belum ada riwayat.</p> : <RiwayatStatus item={d.riwayat} />}
-          </section>
-        </div>
-
-        <div className="kolom-samping">
-          <section className="kartu">
-            <div className="kartu-kepala"><h2>Pemeriksaan</h2><StatusDok nilai={d.status} /></div>
-            {d.catatan_dosen && <p className="banner-peringatan" style={{ marginTop: 10 }}><strong>Catatan pemeriksaan</strong>{d.catatan_dosen}{d.batas_revisi ? ` Batas revisi: ${tanggalAngka(d.batas_revisi)}.` : ''}</p>}
-            {['menunggu', 'menunggu_ulang'].includes(d.status) ? (
-              <div className="aksi-keputusan">
-                <button className="btn isi" disabled={sibuk} style={{ background: '#1f7a45' }} onClick={() => setDialog('setuju')}>Setujui {d.label}</button>
-                <button className="btn garis bahaya" disabled={sibuk} onClick={() => setDialog('perbaikan')}>Minta Perbaikan</button>
-              </div>
-            ) : <p className="catatan-kecil">{d.status === 'disetujui' ? 'Dokumen sudah disetujui.' : d.status === 'perlu_perbaikan' ? 'Menunggu mahasiswa mengunggah revisi.' : 'Belum ada yang bisa diperiksa.'}</p>}
-          </section>
-
-          {laporan && d.status === 'disetujui' && (ttd.ada ? (
-            <section className="kartu">
-              <div className="kartu-kepala"><h2>Laporan Ditandatangani</h2><span className="badge hijau">Selesai</span></div>
-              <p className="isi">Ditandatangani pada {tanggalPanjang(ttd.pada)}. Mahasiswa dapat mengunduh laporan bertanda tangan ini.</p>
-              <TautanBerkas className="btn isi" style={{ marginTop: 12 }} path={`/dosen/bimbingan/${id}/laporan/ttd`}>Lihat Laporan Bertanda Tangan</TautanBerkas>
-            </section>
-          ) : (
-            <>
-              <section className="kartu">
-                <h2>Tandatangani Laporan Digital</h2>
-                <dl className="kv-polos satu-kolom">
-                  <div><dt>Nama</dt><dd>{d.penandatangan.nama}</dd></div><div><dt>Jabatan</dt><dd>{d.penandatangan.jabatan}</dd></div>
-                  <div><dt>Program studi</dt><dd>{d.penandatangan.prodi}</dd></div><div><dt>Tanggal tanda tangan</dt><dd>{tanggalPanjang(new Date().toISOString())}</dd></div>
-                </dl>
-                <button className="btn isi" style={{ marginTop: 12 }} disabled={sibuk} onClick={() => setDialog('ttd')}>Tanda Tangani Laporan</button>
-              </section>
-              <section className="kartu">
-                <h2>Alternatif di Luar Sistem</h2>
-                <p className="isi">Bila Anda menandatangani laporan secara manual, unggah PDF yang sudah bertanda tangan. PDF itu dikirim kembali ke mahasiswa.</p>
-                <input ref={input} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) jalan(() => api(`/dosen/bimbingan/${id}/laporan/ttd-unggah`, { method: 'POST', berkas: f }), { judul: 'Laporan bertanda tangan diunggah', teks: 'Mahasiswa dapat mengunduhnya.' }); }} />
-                <button className="btn garis" style={{ marginTop: 12 }} disabled={sibuk} onClick={() => input.current.click()}>Unggah PDF Bertanda Tangan</button>
-              </section>
-            </>
-          ))}
-        </div>
+        <Link to="/dosen/riwayat" {...detail('riwayat-monitoring')} className="btn garis">Riwayat monitoring</Link>
+      </header>
+      <div className="dok-filter">
+        <label>Cari nama atau NPM
+          <input type="search" value={cari} onChange={(e) => saring({ cari: e.target.value })} />
+        </label>
+        <label>Status pemeriksaan
+          <select value={status} onChange={(e) => pilih(jenis, e.target.value)}>
+            {Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </label>
+        <button className="btn garis" onClick={() => pilih('semua', 'semua', '')}>Hapus filter</button>
       </div>
-
-      {dialog === 'setuju' && (
-        <Dialog judul="Setujui Dokumen?" onTutup={tutup}>
-          <p className="isi">Apakah Anda yakin ingin menyetujui {d.label} milik {d.mahasiswa.nama}?</p>
-          <div className="dialog-aksi">
-            <button className="btn garis" onClick={tutup}>Batal</button>
-            <button className="btn isi" style={{ background: '#1f7a45' }} disabled={sibuk} onClick={() => periksa({ setuju: true }, { judul: 'Dokumen disetujui', teks: d.label })}>Ya, Setujui</button>
-          </div>
-        </Dialog>
-      )}
-      {dialog === 'perbaikan' && (
-        <Dialog judul="Berikan Catatan Perbaikan" onTutup={tutup}>
-          <form className="aksi-form" style={{ marginTop: 0 }} onSubmit={(e) => { e.preventDefault(); periksa({ setuju: false, catatan, batas_revisi: batas || undefined }, { jenis: 'info', judul: 'Perbaikan diminta', teks: 'Catatan dikirim ke mahasiswa.' }); }}>
-            <label>Catatan *<textarea rows={4} required minLength={5} maxLength={500} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Bagian yang perlu diperbaiki" /></label>
-            <label>Batas revisi (opsional)<input type="date" min={new Date().toISOString().slice(0, 10)} value={batas} onChange={(e) => setBatas(e.target.value)} /></label>
-            <div className="dialog-aksi">
-              <button className="btn garis" type="button" onClick={tutup}>Batal</button>
-              <button className="btn isi" type="submit" disabled={sibuk} style={{ background: '#c62828' }}>Kirim Catatan</button>
-            </div>
-          </form>
-        </Dialog>
-      )}
-      {dialog === 'ttd' && (
-        <Dialog judul="Tanda Tangani Laporan?" onTutup={tutup}>
-          <p className="isi">Laporan yang sudah disetujui akan disahkan secara digital atas nama {d.penandatangan.nama} lalu dikirim kembali ke mahasiswa. Tindakan ini tidak dapat dibatalkan.</p>
-          <div className="dialog-aksi">
-            <button className="btn garis" onClick={tutup}>Batal</button>
-            <button className="btn isi" disabled={sibuk} onClick={async () => { await jalan(() => api(`/dosen/bimbingan/${id}/laporan/tanda-tangan`, { method: 'POST' }), { judul: 'Laporan ditandatangani', teks: 'Mahasiswa dapat mengunduh laporan bertanda tangan.' }); setDialog(null); }}>Ya, Tandatangani</button>
-          </div>
-        </Dialog>
-      )}
+      <TabPanel label="Jenis dokumen" items={TAB} aktif={jenis} onPilih={(value) => pilih(value, status)}>
+        {error ? <GagalDokumen muat={muat}>Antrean belum bisa dimuat. {error.message}</GagalDokumen> : !hasil ? <Muat /> : (
+          <>
+            <p className="sub" role="status">{hasil.length ? `${hasil.length} dokumen` : 'Tidak ada dokumen yang cocok. Coba ubah filter atau pencarian.'}</p>
+            <ol className="dok-daftar">
+              {hasil.map((x, i) => (
+                <li key={`${x.id}-${x.jenis}`} className="dok-baris-data">
+                  <div>
+                    <strong>{i + 1}. {x.nama}</strong>
+                    <p>{x.npm} · {x.nama_perusahaan}</p>
+                  </div>
+                  <div>
+                    <strong>{JENIS[x.jenis]}</strong>
+                    {x.status !== 'belum_diunggah' && <p>{x.nama_berkas ?? 'Ringkasan tertulis'}</p>}
+                    {x.diunggah_pada && <p>{waktuDokumen(x.diunggah_pada)}</p>}
+                  </div>
+                  <Badge nilai={x.status} />
+                  <Link className="btn garis" to={`/dosen/monitoring/${x.id}/${x.jenis}`} {...detail(idBaris(x), idBaris(hasil[i + 1] ?? hasil[i - 1]))}>
+                    {['menunggu', 'menunggu_ulang'].includes(x.status) ? 'Periksa' : 'Detail'}
+                    <span className="sr"> {JENIS[x.jenis]} · {x.nama} · {x.npm}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </TabPanel>
     </div>
   );
 }
 
 export function RiwayatMonitoring() {
   const daftar = useKembaliDaftar('/dosen/monitoring');
-  const { data, error } = useApi('/dosen/riwayat');
+  const { data, error, muat } = useApi('/dosen/riwayat');
+  const [{ cari, jenis }, saring] = useFilterDaftar({ cari: '', jenis: 'semua' });
+  const detail = useDetailDaftar(data);
+  const hasil = data?.filter((x) => cocok(x, cari) && (jenis === 'semua' || jenis === x.jenis));
+
   return (
-    <div className="halaman admin-lebar">
-      <Link {...daftar} className="kembali">← Kembali ke Monitoring Magang</Link>
-      <header className="masuk">
+    <div className="halaman dok admin-lebar">
+      <Link {...daftar} className="kembali">Kembali ke monitoring magang</Link>
+      <header>
         <h1 className="judul">Riwayat Monitoring</h1>
-        <p className="sub">Semua pengiriman dan pemeriksaan dokumen mahasiswa bimbingan Anda.</p>
+        <p className="sub">Pencarian mencakup hingga 200 aktivitas terbaru mahasiswa bimbingan Anda.</p>
       </header>
-      <section className="kartu">
-        {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? <p className="kosong">Belum ada riwayat.</p> : (
-          <Tabel>
-            <table>
-              <thead><tr><th>Waktu</th><th>Mahasiswa</th><th>Aktivitas</th><th>Oleh</th><th><span className="sr">Aksi</span></th></tr></thead>
-              <tbody>
-                {data.map((x, i) => (
-                  <tr key={i}>
-                    <td>{tanggalAngka(x.pada)}</td><td>{x.mahasiswa}<small className="kecil-abu">{x.npm}</small></td>
-                    <td>{x.judul}{x.catatan && <small className="kecil-abu">{x.catatan}</small>}</td><td>{x.oleh ?? '–'}</td>
-                    <td><Link className="btn garis kecil" to={`/dosen/monitoring/${x.id}/${x.jenis}`}>Detail</Link></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Tabel>
-        )}
-      </section>
+      <div className="dok-filter">
+        <label>Cari nama atau NPM
+          <input type="search" value={cari} onChange={(e) => saring({ cari: e.target.value })} />
+        </label>
+        <label>Jenis dokumen
+          <select value={jenis} onChange={(e) => saring({ jenis: e.target.value })}>
+            {TAB.map(([k, l]) => <option value={k} key={k}>{l}</option>)}
+          </select>
+        </label>
+        <button className="btn garis" disabled={!cari && jenis === 'semua'} onClick={() => saring({ jenis: 'semua', cari: '' })}>Hapus filter</button>
+      </div>
+      {error ? <GagalDokumen muat={muat}>{error.message}</GagalDokumen> : !hasil ? <Muat /> : (
+        <section>
+          <h2 aria-live="polite">{data.length === 0 ? 'Belum ada aktivitas' : `${hasil.length} dari ${data.length} aktivitas`}</h2>
+          {data.length > 0 && !hasil.length && <p className="sub">Tidak ada hasil. Coba nama lain atau hapus filter.</p>}
+          <ol className="dok-daftar">
+            {hasil.map((x, i) => (
+              <li key={i} className="dok-baris-data riwayat-dosen">
+                <div><strong>{x.mahasiswa}</strong><p>{x.npm}</p></div>
+                <div>{x.judul}{x.catatan && <p>{x.catatan}</p>}</div>
+                <div>{waktuDokumen(x.pada)}<p>{x.oleh && `Oleh ${x.oleh}`}</p></div>
+                <Link className="btn garis" to={`/dosen/monitoring/${x.id}/${x.jenis}`} {...detail(`riwayat-${x.id}-${x.jenis}-${x.pada}`)}>
+                  Detail<span className="sr"> {JENIS[x.jenis]} · {x.mahasiswa} · {waktuDokumen(x.pada)}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
   );
 }

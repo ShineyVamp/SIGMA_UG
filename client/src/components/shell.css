@@ -61,6 +61,8 @@
 .header-kanan { display: flex; align-items: center; gap: 8px; }
 .user-btn { flex-direction: row; align-items: center; gap: 10px; }
 .user-teks { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.user-teks strong, .user-teks span { max-width: min(32vw, 340px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user .menu::before { content: attr(data-nama); padding: 10px; font: 600 14px var(--font-inter); overflow-wrap: anywhere; }
 .user-btn .avatar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--violet-45); font-family: var(--font-poppins); font-size: 13px; font-weight: 700; color: #fff; order: 2; }
 .lonceng { position: relative; }
 .lonceng-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--grey-92); border-radius: 50%; background: #fff; cursor: pointer; color: var(--blue-17); transition: background-color 0.15s, border-color 0.15s; }
@@ -139,8 +141,8 @@
   .header-kanan { gap: 4px; }
   .user-btn { min-height: 44px; padding: 4px 6px; gap: 8px; }
   .user-btn .avatar { width: 34px; height: 34px; font-size: 12px; }
-  .user-teks strong { max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .user-teks span { max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .user-teks strong { max-width: 105px; font-size: 13px; }
+  .user-teks span { max-width: 105px; font-size: 11px; }
   .lonceng .notif-menu { position: fixed; top: 76px; left: 12px; right: 12px; width: auto; max-width: none; }
 }
 @media (max-width: 480px) {
@@ -148,7 +150,6 @@
   .header-kiri { gap: 8px; }
   .user-btn:has(.avatar) .user-teks { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .user-teks strong, .user-teks span { max-width: 78px; }
-  .user .menu::before { content: attr(data-nama); padding: 10px; font: 600 14px var(--font-inter); overflow-wrap: anywhere; }
   .lonceng .notif-menu { top: 88px; max-height: calc(100dvh - 100px); }
 }
 
