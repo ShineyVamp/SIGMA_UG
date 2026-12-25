@@ -1,3 +1,4 @@
+import ProgresDokumen from '../components/ProgresDokumen.jsx';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — monitoring magang (hanya baca). Admin memantau pengumpulan dokumen akhir mahasiswa; pemeriksaan dokumen
@@ -59,7 +60,7 @@ export function DaftarMonitoring() {
                       <td>{tanggalAngka(x.tgl_mulai)} – {tanggalAngka(x.tgl_selesai)}</td>
                       <td>{x.dosen ?? <span className="badge kuning">Belum ditugaskan</span>}</td>
                       <td>
-                        <div className="progres" role="progressbar" aria-valuenow={x.progres.disetujui} aria-valuemax={x.progres.total}><span style={{ width: `${(x.progres.disetujui / x.progres.total) * 100}%` }} /></div>
+                        <ProgresDokumen {...x.progres} nama={x.nama} />
                         <small className="kecil-abu">{x.progres.disetujui}/{x.progres.total} disetujui · <Lencana peta={STATUS_DOK} nilai={x.status_dokumen} /></small>
                       </td>
                       <td><Lencana peta={STATUS_MAGANG} nilai={x.status_magang} /></td>

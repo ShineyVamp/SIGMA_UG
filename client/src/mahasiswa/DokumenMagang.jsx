@@ -1,3 +1,4 @@
+import ProgresDokumen from '../components/ProgresDokumen.jsx';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: MAHASISWA (FR-12, FR-13). Dokumen diperiksa dosen pendamping (src/dosen/); status dan catatannya tampil di sini.
@@ -102,7 +103,7 @@ function Ringkasan({ data }) {
       <div className="dua-kolom berat-kiri">
         <section className="kartu masuk">
           <div className="kartu-kepala"><h2>Progres Pengumpulan Dokumen</h2><span className="stat-label">{data.wajib_disetujui} dari {data.wajib_total} dokumen wajib disetujui</span></div>
-          <div className="progres" role="progressbar" aria-valuenow={data.wajib_disetujui} aria-valuemax={data.wajib_total}><span style={{ width: `${(data.wajib_disetujui / data.wajib_total) * 100}%` }} /></div>
+          <ProgresDokumen disetujui={data.wajib_disetujui} total={data.wajib_total} />
         </section>
         <div className={`deadline masuk${sisa !== null && sisa < 0 ? ' lewat' : ''}`}>
           Deadline pengumpulan

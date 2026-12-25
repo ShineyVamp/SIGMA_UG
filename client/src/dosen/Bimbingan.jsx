@@ -1,3 +1,4 @@
+import ProgresDokumen from '../components/ProgresDokumen.jsx';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: DOSEN PENDAMPING — dashboard, daftar mahasiswa bimbingan, dan detail mahasiswa (FR-14, US-19).
@@ -14,12 +15,6 @@ import { inisial } from './DosenShell.jsx';
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 // "Agu–Des 2026"
 const rentangBulan = (a, b) => `${BULAN[Number(a.slice(5, 7)) - 1]}–${BULAN[Number(b.slice(5, 7)) - 1]} ${b.slice(0, 4)}`;
-const Progres = ({ p }) => (
-  <>
-    <div className="progres" role="progressbar" aria-valuenow={p.disetujui} aria-valuemax={p.total}><span style={{ width: `${(p.disetujui / p.total) * 100}%` }} /></div>
-    <small className="kecil-abu">{p.disetujui} dari {p.total} dokumen wajib</small>
-  </>
-);
 
 export function DashboardDosen() {
   const { data: d, error } = useApi('/dosen/dashboard');
@@ -112,7 +107,10 @@ export function DaftarBimbingan() {
                   <tr key={x.id}>
                     <td>{i + 1}</td><td><strong>{x.nama}</strong></td><td>{x.npm}</td><td>Sistem Informasi</td><td>{x.nama_perusahaan}</td>
                     <td>{rentangBulan(x.tgl_mulai, x.tgl_selesai)}</td>
-                    <td style={{ minWidth: 150 }}><Progres p={x.progres} /></td>
+                    <td style={{ minWidth: 150 }}>
+                      <ProgresDokumen {...x.progres} nama={x.nama} />
+                      <small className="kecil-abu">{x.progres.disetujui} dari {x.progres.total} dokumen wajib</small>
+                    </td>
                     <td><Badge nilai={x.status_magang === 'selesai' ? 'selesai' : 'berjalan'} /></td>
                     <td><Link className="btn garis kecil" to={`/dosen/bimbingan/${x.id}`}>Detail</Link></td>
                   </tr>

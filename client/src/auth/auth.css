@@ -58,21 +58,14 @@
 .auth-form { animation: auth-masuk-naik 0.4s var(--ease) both; }
 .auth-form label { transition: color 0.18s; }
 .auth-form label:focus-within { color: var(--violet-24); }
-.auth-form input { transition: border-color 0.15s, box-shadow 0.15s, transform 0.18s var(--ease); }
-.auth-form input:focus { transform: translateY(-1px); }
-.auth-tombol { transition: transform 0.18s var(--ease), box-shadow 0.18s, background-color 0.18s, border-color 0.18s, filter 0.18s; }
-.auth-tombol:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(58, 35, 85, 0.22); }
-.auth-tombol:not(:disabled):active { transform: translateY(0); box-shadow: none; }
 .auth-lupa, .auth-kaki a { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size 0.25s var(--ease); }
 .auth-lupa:hover, .auth-kaki a:hover { background-size: 100% 1.5px; text-decoration: none; }
 .auth-mata { transition: color 0.15s, transform 0.18s var(--ease); }
 .auth-mata:hover { transform: scale(1.15); }
-.g-huruf { transition: transform 0.25s var(--ease); }
-.auth-tombol:hover .g-huruf { transform: rotate(360deg); }
 
 @media (prefers-reduced-motion: reduce) {
   .auth-pesan > *, .auth-pesan li, .auth-form { animation: none; }
-  .auth-tombol:hover, .auth-form input:focus, .auth-mata:hover, .auth-merek:hover img { transform: none; }
+  .auth-mata:hover, .auth-merek:hover img { transform: none; }
 }
 
 /* Peringatan sesi (akun dipakai di perangkat lain / sesi berakhir) */
