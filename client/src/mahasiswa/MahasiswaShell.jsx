@@ -28,7 +28,7 @@ export default function MahasiswaShell() {
 }
 
 function Isi() {
-  const { data: me, muat } = useApi('/mahasiswa/me');
+  const { data: me, muat, error, memuat } = useApi('/mahasiswa/me');
   const { data: periode } = useApi('/publik/periode');
   const { pathname } = useLocation();
   const terkunci = Boolean(me?.terdaftar && me?.akun_terkunci);
@@ -46,10 +46,18 @@ function Isi() {
       maskot="laptop"
       lonceng={!terkunci && me?.terdaftar ? <Notifikasi dasar="/mahasiswa" /> : null}
       chip={periode?.tersedia ? periode.tahun_akademik : 'Periode belum diumumkan'}
-      nama={me?.terdaftar ? me.nama : 'Lengkapi data diri'}
+      nama={me?.terdaftar ? me.nama : me ? 'Lengkapi data diri' : 'Mahasiswa'}
       sub={me?.terdaftar ? `${me.npm} · Sistem Informasi` : null}
     >
-      {me ? <Outlet context={{ me, muatMe: muat, periode }} /> : <Muat />}
+      {me ? <Outlet context={{ me, muatMe: muat, periode }} /> : error || !memuat ? (
+        <section aria-labelledby="profil-gagal">
+          <h1 className="judul" id="profil-gagal">Profil belum bisa dimuat</h1>
+          <p className="sub" role="alert">Periksa koneksi Anda, lalu coba lagi untuk membuka halaman ini.</p>
+          <button type="button" className="btn isi" onClick={muat} disabled={memuat} style={{ marginTop: 20 }}>
+            {memuat ? 'Memuat profil…' : 'Coba lagi'}
+          </button>
+        </section>
+      ) : <Muat />}
       {me?.terdaftar && !terkunci && <Tour email={me.email} />}
     </Kerangka>
   );

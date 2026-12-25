@@ -75,7 +75,7 @@ export async function unduhBerkas(path, nama) {
 
 // `muat` mengambil ulang data setelah perubahan.
 export function useApi(path) {
-  const [state, setState] = useState({ path, data: null, error: null });
+  const [state, setState] = useState({ path, data: null, error: null, memuat: Boolean(path) });
   const aktif = useRef(null);
 
   const muat = useCallback(async () => {
@@ -84,17 +84,18 @@ export function useApi(path) {
     const permintaan = new AbortController();
     aktif.current.permintaan = permintaan;
     const { signal } = permintaan;
+    setState((s) => s.memuat ? s : { ...s, memuat: true });
     try {
       const data = await api(path, { signal });
-      if (!signal.aborted) setState({ path, data, error: null });
+      if (!signal.aborted) setState({ path, data, error: null, memuat: false });
     } catch (error) {
-      if (!signal.aborted) setState((s) => ({ ...s, error }));
+      if (!signal.aborted) setState((s) => ({ ...s, error, memuat: false }));
     }
   }, [path]);
 
   useEffect(() => {
     aktif.current = { path };
-    setState({ path, data: null, error: null });
+    setState({ path, data: null, error: null, memuat: Boolean(path) });
     muat();
     return () => {
       aktif.current.permintaan?.abort();
@@ -102,8 +103,8 @@ export function useApi(path) {
     };
   }, [path, muat]);
 
-  if (state.path !== path) return { data: null, error: null, muat };
-  return { data: state.data, error: state.error, muat };
+  if (state.path !== path) return { data: null, error: null, memuat: Boolean(path), muat };
+  return { data: state.data, error: state.error, memuat: state.memuat, muat };
 }
 
 // Menjalankan aksi (kirim ke server) dengan status sibuk/galat; `muat` mengambil ulang data setelah berhasil.
