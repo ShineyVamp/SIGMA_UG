@@ -1,6 +1,6 @@
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import EditorPemetaan from './PemetaanKonversi.jsx';
 import './konversi.css';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -13,63 +13,121 @@ import DaftarPratinjau from '../components/Pratinjau.jsx';
 import RiwayatStatus from '../components/RiwayatStatus.jsx';
 import { tanggalAngka, tanggalPanjang } from '../format';
 
-const FILTER = [['semua', 'Semua Status'], ['diajukan', 'Menunggu Pemeriksaan'], ['ditinjau', 'Pemetaan'], ['disetujui', 'Disetujui'], ['ditolak', 'Ditolak']];
+const FILTER = [
+  ['semua', 'Semua', 'total'],
+  ['diajukan', 'Menunggu pemeriksaan', 'menunggu'],
+  ['ditinjau', 'Pemetaan', 'pemetaan'],
+  ['disetujui', 'Disetujui', 'disetujui'],
+  ['ditolak', 'Ditolak', 'ditolak'],
+];
 const LABEL = { diajukan: 'Menunggu Pemeriksaan', ditinjau: 'Pemetaan', diproses: 'Pemetaan', diterbitkan: 'Disetujui', selesai: 'Disetujui' };
 const BADGE = { diproses: 'ditinjau', diterbitkan: 'disetujui', selesai: 'disetujui' };
 const Status = ({ nilai }) => <Badge nilai={BADGE[nilai] ?? nilai} label={LABEL[nilai]} />;
 
-function Ringkasan() {
-  const { data: r } = useApi('/admin/konversi/ringkasan');
-  const kartu = [['Total Pengajuan', r?.total], ['Menunggu Pemeriksaan', r?.menunggu], ['Tahap Pemetaan', r?.pemetaan], ['Disetujui', r?.disetujui], ['Ditolak', r?.ditolak]];
+function Ringkasan({ status, pilih }) {
+  const { data, error, muat } = useApi('/admin/konversi/ringkasan');
   return (
-    <section className="stat-admin">
-      {kartu.map(([label, angka]) => <div key={label} className="stat-kartu"><span className="angka">{angka ?? '–'}</span><span>{label}</span></div>)}
-    </section>
+    <>
+      <div className="knv-filter" role="group" aria-label="Filter status konversi">
+        {FILTER.map(([nilai, label, jumlah]) => (
+          <button key={nilai} aria-pressed={status === nilai} onClick={() => pilih(nilai)}>
+            {label} <span>{data?.[jumlah] ?? (error ? '–' : '…')}</span>
+          </button>
+        ))}
+      </div>
+      {error && (
+        <div className="knv-aksi" role="alert">
+          <p className="pesan galat">Jumlah pengajuan per status gagal dimuat. Daftar tetap bisa ditelusuri.</p>
+          <button className="btn garis kecil" onClick={muat}>Coba lagi</button>
+        </div>
+      )}
+    </>
   );
 }
 
+let posisiDaftar;
+
 export function DaftarKonversi() {
   const [params, setParams] = useSearchParams();
-  const status = FILTER.some(([k]) => k === params.get('status')) ? params.get('status') : 'semua';
-  const [cari, setCari] = useState('');
-  const { data, error } = useApi(`/admin/konversi?status=${status}&q=${encodeURIComponent(cari)}`);
+  const { key, state } = useLocation();
+  const status = FILTER.some(([nilai]) => nilai === params.get('status')) ? params.get('status') : 'semua';
+  const cari = state?.cari ?? '';
+  const { data, error, muat } = useApi(`/admin/konversi?status=${status}&q=${encodeURIComponent(cari)}`);
+  const pulihkan = useRef(state?.asal ?? key);
+
+  useLayoutEffect(() => {
+    if (!data || !pulihkan.current) return;
+    if (posisiDaftar?.key === pulihkan.current) {
+      const tombol = document.getElementById(posisiDaftar.aksi);
+      tombol?.focus({ preventScroll: true });
+      window.scrollTo({ top: posisiDaftar.y, behavior: 'instant' });
+    }
+    pulihkan.current = null;
+  }, [data]);
+
+  function saring(nilai, kata) {
+    pulihkan.current = null;
+    setParams({ status: nilai }, { replace: true, state: { cari: kata } });
+  }
 
   return (
-    <div className="halaman admin-lebar">
-      <header className="halaman-kepala masuk">
+    <div className="halaman admin-lebar konversi">
+      <header className="knv-kepala">
         <div>
-          <h1 className="judul">Penerimaan Konversi SKS</h1>
-          <p className="sub">Periksa berkas penerimaan dan silabus, petakan mata kuliah, lalu setujui konversi.</p>
+          <h1>Penerimaan konversi SKS</h1>
+          <p className="knv-catatan">Periksa berkas penerimaan dan silabus, petakan mata kuliah, lalu setujui konversi.</p>
         </div>
-        <div className="aksi-keputusan" style={{ marginTop: 0 }}>
-          <Link to="/admin/mata-kuliah" className="btn garis kecil">Mata Kuliah</Link>
-          <Link to="/admin/template-surat?jenis=konversi" className="btn garis kecil">Template Surat</Link>
+        <div className="knv-aksi">
+          <Link to="/admin/mata-kuliah" className="btn garis">Mata Kuliah</Link>
+          <Link to="/admin/template-surat?jenis=konversi" className="btn garis">Templat Surat</Link>
         </div>
       </header>
-      <Ringkasan />
-      <section className="kartu">
-        <div className="alat-tabel">
-          <input type="search" placeholder="Cari nama, NPM, atau perusahaan…" aria-label="Cari pengajuan" value={cari} onChange={(e) => setCari(e.target.value)} />
-          <select aria-label="Status pengajuan" value={status} onChange={(e) => setParams({ status: e.target.value })}>
-            {FILTER.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-          </select>
+      <section className="knv-daftar" aria-label="Pengajuan konversi">
+        <div className="knv-alat">
+          <input type="search" placeholder="Cari nama, NPM, atau perusahaan" aria-label="Cari pengajuan"
+            value={cari} onChange={(e) => saring(status, e.target.value)} />
+          <span role="status">{error ? 'Gagal memuat' : data ? `${data.length} pengajuan` : 'Mencari…'}</span>
         </div>
-        {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
-          <p className="kosong">Tidak ada pengajuan konversi yang cocok.</p>
+        <Ringkasan status={status} pilih={(nilai) => saring(nilai, cari)} />
+        {error ? (
+          <div className="knv-aksi" role="alert">
+            <p className="pesan galat">{error.message}</p>
+            <button className="btn garis" onClick={muat}>Muat ulang daftar</button>
+          </div>
+        ) : !data ? <Muat /> : !data.length ? (
+          <div className="knv-aksi">
+            {cari || status !== 'semua' ? (
+              <>
+                <p>Tidak ada pengajuan yang sesuai dengan pencarian dan status ini.</p>
+                <button className="btn garis" onClick={() => saring('semua', '')}>Hapus filter</button>
+              </>
+            ) : <p>Belum ada pengajuan konversi SKS.</p>}
+          </div>
         ) : (
           <Tabel>
             <table>
-              <thead><tr><th>No</th><th>Nama Mahasiswa</th><th>NPM</th><th>Perusahaan</th><th>Tanggal Pengajuan</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
+              <thead><tr><th>No</th><th>Mahasiswa</th><th>Perusahaan</th><th>Tanggal pengajuan</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
-                {data.map((k, i) => (
-                  <tr key={k.id}>
-                    <td>{i + 1}</td><td>{k.mahasiswa.nama}</td><td>{k.mahasiswa.npm}</td>
-                    <td>{k.nama_perusahaan}</td>
-                    <td>{tanggalAngka(k.diajukan_pada)}</td>
-                    <td><Status nilai={k.status} /></td>
-                    <td><Link className="btn garis kecil" to={`/admin/konversi/${k.id}`}>{k.status === 'diajukan' ? 'Periksa' : 'Detail'}</Link></td>
-                  </tr>
-                ))}
+                {data.map((k, i) => {
+                  const aksi = k.status === 'diajukan' ? 'Periksa' : 'Detail';
+                  return (
+                    <tr key={k.id}>
+                      <td>{i + 1}</td>
+                      <td><strong>{k.mahasiswa.nama}</strong><small>NPM {k.mahasiswa.npm}</small></td>
+                      <td>{k.nama_perusahaan}</td>
+                      <td>{tanggalAngka(k.diajukan_pada)}</td>
+                      <td><Status nilai={k.status} /></td>
+                      <td>
+                        <Link id={`pengajuan-${k.id}`} className="btn garis" to={`/admin/konversi/${k.id}`}
+                          aria-label={`${aksi} pengajuan ${k.mahasiswa.nama}, ${k.mahasiswa.npm}`}
+                          state={{ asal: key, status, cari }}
+                          onClick={(e) => { posisiDaftar = { key, y: window.scrollY, aksi: e.currentTarget.id }; }}>
+                          {aksi}
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </Tabel>
@@ -300,8 +358,10 @@ export function DetailKonversiAdmin() {
 
 function Kembali({ to, children }) {
   const { state } = useLocation();
+  const tujuan = to === '/admin/konversi' && state?.status ? `${to}?status=${encodeURIComponent(state.status)}` : to;
+  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [to]);
   return (
-    <Link className="knv-kembali" to={to} state={state}>
+    <Link className="knv-kembali" to={tujuan} state={state}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M20 12H4m7-7-7 7 7 7" />
       </svg>

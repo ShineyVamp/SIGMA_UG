@@ -104,3 +104,31 @@
   .knv-identitas { padding: 16px; }
   .knv-kepala > span:not(.badge) { font-size: 13px; }
 }
+
+.konversi .btn:hover { transform: none; box-shadow: none; }
+.knv-kepala h1 + p { margin-top: 6px; }
+.knv-daftar { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.knv-alat { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.knv-alat input[type="search"] { max-width: 440px; }
+.knv-alat span { font-size: 14px; color: var(--redup); }
+.knv-filter { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--garis); padding-bottom: 12px; }
+.knv-filter button {
+  display: inline-flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 12px;
+  font: 500 14px/1.4 var(--font-inter); color: var(--redup); border: none;
+  border-radius: 8px; background: transparent; cursor: pointer; transition: background-color 160ms var(--ease);
+}
+.knv-filter button span { font-variant-numeric: tabular-nums; font-weight: 600; }
+.knv-filter button:hover { background: var(--kertas); color: var(--violet-24); }
+.knv-filter button[aria-pressed="true"] { background: var(--violet-24); color: #fff; }
+.knv-daftar td small { display: block; margin-top: 4px; color: var(--redup); font-size: 13px; font-weight: 400; }
+.knv-daftar td strong { font-weight: 600; }
+.knv-daftar .tabel-wrap { padding: 4px; }
+.knv-daftar .badge { white-space: normal; }
+.knv-daftar .tabel-wrap td { overflow-wrap: break-word; }
+.knv-daftar tr:focus-within { background: var(--kertas); }
+@media (max-width: 640px) {
+  .knv-filter { gap: 4px; }
+  .knv-filter button { padding-inline: 8px; gap: 6px; }
+  .knv-kepala .knv-aksi { gap: 8px; }
+  .knv-kepala .knv-aksi .btn { padding-inline: 12px; }
+}
