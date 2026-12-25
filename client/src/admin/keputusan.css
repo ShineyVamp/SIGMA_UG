@@ -63,3 +63,22 @@
   .rek-tujuan > li { grid-template-columns: 1fr; justify-items: start; }
 }
 .kerja-admin .dialog .rek-tujuan { overflow: auto; max-height: 40dvh; }
+
+.kerja-admin .kv-polos:not(.satu-kolom) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kerja-admin .kv-polos .lebar { grid-column: 1 / -1; }
+@media (max-width: 359px) {
+  .kerja-admin .kv-polos:not(.satu-kolom) { grid-template-columns: minmax(0, 1fr); }
+}
+.tugas-angka { display: flex; flex-wrap: wrap; gap: 8px 28px; color: var(--violet-39); align-items: baseline; }
+.tugas-angka strong { color: var(--violet-24); font-size: 18px; margin-right: 3px; }
+.tugas-antrean [role="tabpanel"] > * + * { margin-top: 18px; }
+.tugas-pilih > * + * { margin-top: 16px; }
+.tugas-pilih .daftar-pilih { max-height: min(340px, 42dvh); padding: 3px; gap: 6px; }
+.tugas-pilih .pilih-kartu:focus-within { outline: 2px solid var(--violet-33); }
+.tugas-pilih .pilih-kartu input { flex-shrink: 0; }
+.tugas-pasangan { display: grid; gap: 6px; padding-block: 14px; border-block: 1px solid var(--grey-92); }
+@media (max-width: 520px) {
+  .tugas-antrean .tab-garis { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .tugas-antrean .tab-garis button { white-space: normal; padding-inline: 6px; }
+  .tugas-angka { display: grid; gap: 4px; }
+}

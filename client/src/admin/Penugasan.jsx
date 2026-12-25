@@ -2,12 +2,11 @@ import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../component
 import { TabPanel } from '../components/Tabs.jsx';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
-// PERAN: ADMIN PRODI — penugasan dosen pendamping (FR-11). Dosen ditetapkan (atau diganti) untuk konversi yang sudah disetujui;
-// surat konversi sudah terbit saat konversi disetujui (admin/Konversi.jsx), jadi penugasan tidak menerbitkan surat.
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { api, useAksi, useApi } from '../api';
+import { api, useApi } from '../api';
 import { tanggalAngka, tanggalPanjang } from '../format';
+import { GagalMuat, Identitas, useTindakan } from './Tindakan.jsx';
 
 const TAB = [['belum', 'Belum Ditugaskan'], ['sudah', 'Sudah Ditugaskan']];
 
@@ -15,40 +14,54 @@ export function DaftarPenugasan() {
   const [params, setParams] = useSearchParams();
   const tab = TAB.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'belum';
   const [{ cari }, saringDaftar] = useFilterDaftar({ cari: '' });
-  const { data: r } = useApi('/admin/penugasan/ringkasan');
-  const { data, error } = useApi(`/admin/konversi?penugasan=${tab}&q=${encodeURIComponent(cari)}`);
-  const detail = useDetailDaftar(data);
-  const kartu = [['Total Disetujui', r?.total], ['Belum Ditugaskan', r?.belum], ['Sudah Ditugaskan', r?.sudah]];
+  const ringkasan = useApi('/admin/penugasan/ringkasan');
+  const antrean = useApi(`/admin/konversi?penugasan=${tab}&q=${encodeURIComponent(cari)}`);
+  const detail = useDetailDaftar(antrean.data);
+  const r = ringkasan.data;
 
   return (
-    <div className="halaman admin-lebar">
-      <header className="masuk">
+    <div className="halaman admin-lebar kerja-admin">
+      <header>
         <h1 className="judul">Penugasan Dosen</h1>
         <p className="sub">Tetapkan dosen pendamping untuk mahasiswa yang konversinya sudah disetujui.</p>
       </header>
-      <section className="tiga-kartu">
-        {kartu.map(([label, angka]) => <div key={label} className="stat-kartu"><span className="angka">{angka ?? '–'}</span><span>{label}</span></div>)}
-      </section>
-
-      <section className="kartu">
+      {ringkasan.error ? <GagalMuat judul="Ringkasan penugasan gagal dimuat." {...ringkasan} /> : !r ? (
+        <p role="status">Memuat ringkasan penugasan…</p>
+      ) : (
+        <p className="tugas-angka">
+          <span><strong>{r.belum}</strong> belum ditugaskan</span>
+          <span><strong>{r.sudah}</strong> sudah ditugaskan</span>
+          <span><strong>{r.total}</strong> total konversi disetujui</span>
+        </p>
+      )}
+      <section className="kartu tugas-antrean">
         <TabPanel label="Status penugasan" items={TAB} aktif={tab}
           onPilih={(tab) => setParams({ tab }, { replace: true, state: { filter: { cari } } })}>
-          <div className="alat-tabel">
-            <input type="search" placeholder="Cari nama, NPM, atau perusahaan…" aria-label="Cari mahasiswa" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
+          <div className="admin-filter">
+            <label>Cari mahasiswa
+              <input type="search" placeholder="Nama, NPM, atau perusahaan" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
+            </label>
+            {cari && <button className="btn garis" onClick={() => saringDaftar({ cari: '' })}>Hapus pencarian</button>}
+            {antrean.data && !antrean.error && <span role="status" className="admin-redup">{antrean.data.length} pengajuan</span>}
           </div>
-          {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
-            <p className="kosong">{tab === 'belum' ? 'Semua konversi yang disetujui sudah punya dosen pendamping.' : 'Belum ada penugasan.'}</p>
+          {antrean.error ? <GagalMuat judul="Daftar penugasan gagal dimuat." {...antrean} /> : !antrean.data ? <Muat /> : !antrean.data.length ? (
+            <p role="status" className="admin-kosong">
+              {cari.trim() ? 'Tidak ada hasil untuk pencarian ini.' : tab === 'sudah' ? 'Belum ada penugasan.'
+                : r?.total && r.belum === 0 ? 'Semua konversi yang disetujui sudah punya dosen pendamping.' : 'Daftar penugasan ini kosong.'}
+            </p>
           ) : (
             <Tabel>
               <table>
-                <thead><tr><th>No</th><th>Nama Mahasiswa</th><th>NPM</th><th>Perusahaan</th><th>Tanggal Disetujui</th>{tab === 'sudah' && <th>Dosen Pendamping</th>}<th><span className="sr">Aksi</span></th></tr></thead>
+                <thead><tr><th>No</th><th>Mahasiswa</th><th>Perusahaan</th><th>Tanggal Disetujui</th>{tab === 'sudah' && <th>Dosen Pendamping</th>}<th><span className="sr">Aksi</span></th></tr></thead>
                 <tbody>
-                  {data.map((k, i) => (
+                  {antrean.data.map((k, i) => (
                     <tr key={k.id}>
-                      <td>{i + 1}</td><td>{k.mahasiswa.nama}</td><td>{k.mahasiswa.npm}</td><td>{k.nama_perusahaan}</td>
+                      <td>{i + 1}</td><td><Identitas mahasiswa={k.mahasiswa} /></td><td>{k.nama_perusahaan}</td>
                       <td>{k.disetujui_pada ? tanggalAngka(k.disetujui_pada) : '–'}</td>
                       {tab === 'sudah' && <td>{k.dosen?.nama}</td>}
-                      <td><Link className={`btn kecil ${k.dosen ? 'garis' : 'kuning'}`} to={`/admin/penugasan/${k.id}`} {...detail(`baris-${k.id}`)}>{k.dosen ? 'Detail' : 'Tugaskan'}</Link></td>
+                      <td><Link className={`btn kecil ${k.dosen ? 'garis' : 'isi'}`} to={`/admin/penugasan/${k.id}`} {...detail(`baris-${k.id}`)}>
+                        {k.dosen ? 'Detail' : 'Tugaskan'}<span className="sr"> untuk {k.mahasiswa.nama}</span>
+                      </Link></td>
                     </tr>
                   ))}
                 </tbody>
@@ -64,32 +77,39 @@ export function DaftarPenugasan() {
 export function DetailPenugasan() {
   const daftar = useKembaliDaftar('/admin/penugasan');
   const { id } = useParams();
-  const { data: k, error, muat } = useApi(`/admin/konversi/${id}`);
-  const { data: dosen } = useApi('/admin/dosen');
-  const [cari, setCari] = useState('');
-  const [pilih, setPilih] = useState(null);
+  const detail = useApi(`/admin/konversi/${id}`);
+  return (
+    <div className="halaman admin-lebar kerja-admin">
+      <Link {...daftar} className="kembali">← Kembali ke daftar</Link>
+      {detail.error ? <GagalMuat judul="Detail penugasan gagal dimuat." {...detail} /> : !detail.data ? <Muat /> : (
+        <IsiPenugasan key={id} k={detail.data} daftar={daftar} muat={detail.muat} />
+      )}
+    </div>
+  );
+}
+
+function IsiPenugasan({ k, daftar, muat }) {
   const [ganti, setGanti] = useState(false);
   const [baruSaja, setBaruSaja] = useState(false);
-  const { sibuk, galat, jalan } = useAksi(muat);
-
-  if (error) return <p className="sub" role="alert">{error.message}</p>;
-  if (!k || !dosen) return <Muat />;
   const m = k.mahasiswa;
   const total = k.matkul.reduce((t, x) => t + x.sks_diakui, 0);
-  const tampil = dosen.filter((d) => `${d.nama} ${d.nidn}`.toLowerCase().includes(cari.trim().toLowerCase()));
   const dapat = ['diterbitkan', 'selesai'].includes(k.status);
   const memilih = dapat && (!k.dosen || ganti);
 
+  async function selesai() {
+    await muat();
+    setGanti(false);
+    setBaruSaja(true);
+  }
+
   return (
-    <div className="halaman admin-lebar">
-      <Link {...daftar} className="kembali">← Kembali ke daftar</Link>
-      <header className="masuk">
-        <h1 className="judul">{k.dosen && !ganti ? 'Detail Penugasan' : 'Penugasan Dosen Pendamping'}</h1>
-        <p className="sub">{m.nama} · {k.nama_perusahaan}</p>
+    <>
+      <header>
+        <h1 className="judul">{memilih ? 'Penugasan Dosen Pendamping' : 'Detail Penugasan'}</h1>
+        <p className="sub">{m.nama} · {m.npm} · {k.nama_perusahaan}</p>
       </header>
-      {galat && <p className="banner-galat" role="alert">{galat}</p>}
-      {baruSaja && k.dosen && <p className="banner-ok" role="status"><strong>Detail Penugasan Berhasil</strong>{k.dosen.nama} ditetapkan sebagai dosen pendamping {m.nama}.</p>}
-      {!dapat && <p className="banner-info">Dosen pendamping ditetapkan setelah konversi disetujui. <Link to={`/admin/konversi/${k.id}`} style={{ fontWeight: 600, textDecoration: 'underline' }}>Buka pengajuan konversi</Link></p>}
+      {baruSaja && k.dosen && <p className="banner-ok" role="status">{k.dosen.nama} ditetapkan sebagai dosen pendamping {m.nama}.</p>}
+      {!dapat && <p className="banner-info">Dosen pendamping ditetapkan setelah konversi disetujui. <Link to={`/admin/konversi/${k.id}`} className="admin-tautan">Buka pengajuan konversi</Link></p>}
 
       <div className="dua-kolom-admin">
         <div className="kolom-samping">
@@ -120,27 +140,7 @@ export function DetailPenugasan() {
 
         <div className="kolom-samping">
           {memilih ? (
-            <section className="kartu">
-              <h2>Pilih Dosen Pendamping</h2>
-              <form onSubmit={(e) => { e.preventDefault(); jalan(async () => { await api(`/admin/konversi/${id}/dosen`, { method: 'POST', body: { id_dosen: pilih } }); setBaruSaja(true); setGanti(false); setPilih(null); }, { judul: 'Dosen pendamping ditetapkan' }); }}>
-                <label>Dosen pendamping *
-                  <input type="search" placeholder="Cari nama dosen…" value={cari} onChange={(e) => setCari(e.target.value)} />
-                </label>
-                <div className="daftar-pilih" role="radiogroup" aria-label="Dosen pendamping">
-                  {tampil.length === 0 && <p className="kosong" style={{ padding: 12 }}>{dosen.length === 0 ? <>Belum ada akun dosen aktif. Buat di <Link to="/admin/akun">Manajemen Akun</Link>.</> : 'Dosen tidak ditemukan.'}</p>}
-                  {tampil.map((d) => (
-                    <label key={d.id} className={`pilih-kartu${pilih === d.id ? ' dipilih' : ''}`}>
-                      <input type="radio" name="dosen" checked={pilih === d.id} onChange={() => setPilih(d.id)} />
-                      <span><strong>{d.nama}</strong> · NIDN {d.nidn}<small>Sistem Informasi · FIKTI · {d.bimbingan} mahasiswa bimbingan</small></span>
-                    </label>
-                  ))}
-                </div>
-                <div className="baris-aksi">
-                  <button className="btn garis" type="button" onClick={() => (k.dosen ? setGanti(false) : window.history.back())}>Batal</button>
-                  <button className="btn kuning" type="submit" disabled={sibuk || !pilih}>{sibuk ? 'Menyimpan…' : 'Simpan Penugasan'}</button>
-                </div>
-              </form>
-            </section>
+            <PilihDosen k={k} selesai={selesai} daftar={daftar} batal={() => setGanti(false)} />
           ) : k.dosen && (
             <>
               <section className="kartu">
@@ -153,7 +153,7 @@ export function DetailPenugasan() {
                 </dl>
                 <div className="aksi-keputusan">
                   <Link className="btn isi" to={`/admin/monitoring/${k.id}`}>Lihat Monitoring</Link>
-                  <button className="btn garis" onClick={() => setGanti(true)}>Ubah Dosen Pendamping</button>
+                  {dapat && <button className="btn garis" onClick={() => { setGanti(true); setBaruSaja(false); }}>Ubah Dosen Pendamping</button>}
                 </div>
               </section>
               <section className="kartu">
@@ -166,6 +166,71 @@ export function DetailPenugasan() {
           )}
         </div>
       </div>
-    </div>
+    </>
+  );
+}
+
+function PilihDosen({ k, daftar, batal, selesai }) {
+  const dosen = useApi('/admin/dosen');
+  const [cari, setCari] = useState('');
+  const [pilih, setPilih] = useState(null);
+  const { sibuk, galat, jalankan, hapusGalat } = useTindakan();
+  const cocok = (d, q) => `${d.nama} ${d.nidn}`.toLowerCase().includes(q.trim().toLowerCase());
+  const tampil = (dosen.data ?? []).filter((d) => cocok(d, cari));
+  const tujuan = tampil.find((d) => d.id === pilih);
+
+  function saring(q) {
+    setCari(q);
+    if (tujuan && !cocok(tujuan, q)) setPilih(null);
+    hapusGalat();
+  }
+
+  function simpan() {
+    if (!tujuan || dosen.error) return;
+    jalankan('simpan', async () => {
+      await api(`/admin/konversi/${k.id}/dosen`, { method: 'POST', body: { id_dosen: tujuan.id } });
+      await selesai();
+    });
+  }
+
+  return (
+    <section className="kartu tugas-pilih">
+      <h2>Pilih Dosen Pendamping</h2>
+      {k.dosen && <p>Pendamping saat ini <strong>{k.dosen.nama}</strong> · NIDN {k.dosen.nidn}</p>}
+      {dosen.error ? <GagalMuat judul="Daftar dosen gagal dimuat." {...dosen} /> : !dosen.data ? <Muat /> : !dosen.data.length ? (
+        <p>Belum ada akun dosen aktif. <Link className="admin-tautan" to="/admin/akun?tab=dosen">Buka Manajemen Akun</Link></p>
+      ) : (
+        <>
+          <label>Cari dosen
+            <input type="search" placeholder="Nama atau NIDN" disabled={sibuk} value={cari} onChange={(e) => saring(e.target.value)} />
+          </label>
+          {tampil.length === 0 ? (
+            <div className="admin-baris">
+              <p role="status">Dosen tidak ditemukan.</p>
+              <button className="btn garis kecil" onClick={() => saring('')}>Hapus pencarian</button>
+            </div>
+          ) : (
+            <div className="daftar-pilih" role="radiogroup" aria-label="Dosen pendamping">
+              {tampil.map((d) => (
+                <label key={d.id} className={`pilih-kartu${pilih === d.id ? ' dipilih' : ''}`}>
+                  <input type="radio" name="dosen" disabled={sibuk} checked={pilih === d.id} onChange={() => { setPilih(d.id); hapusGalat(); }} />
+                  <span><strong>{d.nama}</strong> · NIDN {d.nidn}<small>Sistem Informasi · FIKTI · {d.bimbingan} mahasiswa bimbingan</small></span>
+                </label>
+              ))}
+            </div>
+          )}
+          <div className="tugas-pasangan" role="status">
+            <Identitas mahasiswa={k.mahasiswa} />
+            {tujuan ? <span>{k.dosen ? 'Pendamping pengganti' : 'Pendamping'} <strong>{tujuan.nama}</strong> · NIDN {tujuan.nidn}</span>
+              : <span className="admin-redup">Pilih dosen dari hasil pencarian untuk menyimpan penugasan.</span>}
+          </div>
+        </>
+      )}
+      {galat && <p className="pesan galat" role="alert">{galat}</p>}
+      <div className="admin-aksi">
+        <button className="btn isi" onClick={simpan} disabled={sibuk || !tujuan || !!dosen.error}>{sibuk ? 'Menyimpan…' : 'Simpan Penugasan'}</button>
+        {k.dosen ? <button className="btn garis" onClick={batal} disabled={sibuk}>Batal</button> : !sibuk && <Link className="btn garis" {...daftar}>Batal</Link>}
+      </div>
+    </section>
   );
 }
