@@ -43,6 +43,8 @@
 .auth-form fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .auth-langkah { margin: -8px 0 22px; color: var(--violet-33); }
 .auth-langkah p { margin-top: 4px; color: var(--violet-39); }
+.auth-tujuan { display: grid; gap: 12px; overflow-wrap: anywhere; }
+.auth-tujuan strong { color: var(--violet-33); }
 .auth-form label { min-width: 0; color: var(--blue-17); font-size: 14px; font-weight: 500; }
 .auth-form :is(input, select), .auth .auth-tombol { min-height: 48px; }
 .auth-lupa { margin-block: -9px -4px; }

@@ -1,3 +1,4 @@
+import { beritahu } from '../components/Pemberitahuan.jsx';
 import Muat from '../components/Muat.jsx';
 import InputSandi from '../components/InputSandi.jsx';
 // HALAMAN MASUK, DAFTAR, LUPA KATA SANDI (publik). Dipakai semua peran: setelah masuk, peran dibaca server dari
@@ -288,31 +289,69 @@ export function Daftar() {
   );
 }
 
+const JEDA_KIRIM_MS = 60_000;
+
 export function LupaPassword() {
+  const [email, setEmail] = useState('');
   const [terkirim, setTerkirim] = useState(false);
-  const { galat, sibuk, kirim } = useKirim(async (f) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(f.get('email').trim(), { redirectTo: `${window.location.origin}/atur-ulang-password` });
-    if (error) throw error;
+  const [terakhir, setTerakhir] = useState(null);
+  const [sisa, setSisa] = useState(0);
+  const kolom = useRef(null);
+  const alamat = email.trim();
+  const tunggu = terakhir?.alamat === alamat.toLowerCase() && sisa > 0;
+  const { galat, sibuk, kirim, hapusGalat } = useKirim(async () => {
+    if (tunggu) return;
+    const { error } = await supabase.auth.resetPasswordForEmail(alamat, { redirectTo: `${window.location.origin}/atur-ulang-password` });
+    if (error) {
+      if (/rate limit|too many|network|fetch/i.test(error.message)) throw error;
+      throw galatForm('Tautan belum bisa dikirim. Periksa alamat email dan coba lagi.');
+    }
+    setTerakhir({ alamat: alamat.toLowerCase(), sampai: Date.now() + JEDA_KIRIM_MS });
+    setSisa(JEDA_KIRIM_MS / 1000);
     setTerkirim(true);
   });
+
+  useEffect(() => {
+    if (!terakhir) return;
+    const timer = setInterval(() => {
+      const detik = Math.max(0, Math.ceil((terakhir.sampai - Date.now()) / 1000));
+      setSisa(detik);
+      if (!detik) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [terakhir]);
+
+  function ubahEmail() {
+    hapusGalat();
+    setTerkirim(false);
+    requestAnimationFrame(() => kolom.current?.select());
+  }
+
   return (
-    <Tata judul="Lupa Password?" sub="Masukkan email yang terdaftar pada akun SIGMA UG untuk menerima tautan pengaturan ulang." kaki={<Link to="/masuk">← Kembali ke halaman masuk</Link>}>
-      {terkirim ? (
-        <p className="banner-ok" role="status"><strong>Tautan terkirim</strong>Bila email terdaftar, tautan pengaturan ulang akan tiba dalam beberapa menit.</p>
-      ) : (
-        <form onSubmit={kirim} className="auth-form">
-          <Kolom label="Email" name="email" type="email" autoComplete="email" required />
-          {galat && <p className="pesan galat" role="alert">{galat}</p>}
-          <button className="btn isi auth-tombol" type="submit" disabled={sibuk || !supabaseSiap}>{sibuk ? 'Memproses…' : 'Kirim Tautan'}</button>
-        </form>
-      )}
+    <Tata judul={terkirim ? 'Periksa email Anda' : 'Lupa kata sandi?'} sub={!terkirim && 'Masukkan email yang terdaftar pada akun SIGMA UG untuk menerima tautan pengaturan ulang.'} kaki={<Link to="/masuk">← Kembali ke halaman masuk</Link>}>
+      <form onSubmit={kirim} className="auth-form">
+        {terkirim ? (
+          <div className="auth-tujuan" role="status">
+            <p>Jika alamat ini terdaftar, tautan pengaturan ulang akan dikirim ke <strong>{alamat}</strong>.</p>
+            <p>Periksa kotak masuk dan folder spam dalam beberapa menit.</p>
+          </div>
+        ) : (
+          <label>Email<input ref={kolom} name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} readOnly={sibuk} required /></label>
+        )}
+        {galat && <p className="pesan galat" role="alert">{galat}</p>}
+        <button className="btn isi auth-tombol" type="submit" disabled={sibuk || tunggu}>
+          {sibuk ? 'Memproses…' : tunggu ? `Kirim ulang dalam ${sisa} detik` : terkirim ? 'Kirim ulang' : 'Kirim tautan'}
+        </button>
+        {terkirim && <button type="button" className="btn garis auth-tombol" onClick={ubahEmail} disabled={sibuk}>Ubah email</button>}
+      </form>
     </Tata>
   );
 }
 
-// Tujuan tautan di email. Supabase memasang sesi sementara dari tautan, lalu pengguna memilih kata sandi baru.
 export function AturUlangPassword() {
   const { memuat, sesi } = useSesi();
+  const { search, hash } = useLocation();
+  const tidakValid = !sesi || ambilGalatOAuth(search, hash);
   const navigate = useNavigate();
   const { galat, sibuk, kirim } = useKirim(async (f) => {
     const lemah = tolakSandiLemah(f.get('password'));
@@ -320,19 +359,21 @@ export function AturUlangPassword() {
     if (f.get('password') !== f.get('ulang')) throw galatForm('Kata sandi dan konfirmasinya tidak sama.');
     const { error } = await supabase.auth.updateUser({ password: f.get('password') });
     if (error) throw error;
-    navigate(arahPeran, { replace: true });
+    navigate(arahPeran, { replace: true, state: { sandiDiubah: true } });
   });
 
   return (
-    <Tata judul="Atur ulang kata sandi" sub="Pilih kata sandi baru untuk akun Anda." kaki={<Link to="/masuk">← Kembali ke halaman masuk</Link>}>
-      {!memuat && !sesi ? (
-        <p className="banner-galat" role="alert"><strong>Tautan tidak valid</strong>Tautan sudah kedaluwarsa. <Link to="/lupa-password">Minta tautan baru</Link>.</p>
+    <Tata judul="Atur ulang kata sandi" sub={!memuat && !tidakValid && 'Pilih kata sandi baru untuk akun Anda.'} kaki={<Link to="/masuk">← Kembali ke halaman masuk</Link>}>
+      {memuat ? (
+        <p role="status">Memeriksa tautan…</p>
+      ) : tidakValid ? (
+        <p className="banner-galat" role="alert"><strong>Tautan tidak berlaku</strong>Tautan tidak valid atau sudah kedaluwarsa. <Link to="/lupa-password">Minta tautan baru</Link>.</p>
       ) : (
         <form onSubmit={kirim} className="auth-form">
           <InputSandi label="Kata sandi baru" name="password" petunjuk={`Kata sandi ${ATURAN_SANDI}.`} autoComplete="new-password" maxLength={72} required />
           <InputSandi label="Ulangi kata sandi" name="ulang" autoComplete="new-password" maxLength={72} required />
           {galat && <p className="pesan galat" role="alert">{galat}</p>}
-          <button className="btn isi auth-tombol" type="submit" disabled={sibuk || memuat}>{sibuk ? 'Menyimpan…' : 'Simpan Kata Sandi'}</button>
+          <button className="btn isi auth-tombol" type="submit" disabled={sibuk}>{sibuk ? 'Menyimpan…' : 'Simpan kata sandi'}</button>
         </form>
       )}
     </Tata>
@@ -347,6 +388,12 @@ export function ArahPeran({ tujuanPeran }) {
   const p = usePeran(sesi);
   useEffect(() => { simpanTujuan(null); }, []);
   const galatUrl = ambilGalatOAuth(search, hash);
+
+  useEffect(() => {
+    if (state?.sandiDiubah && p.peran && !galatUrl) {
+      beritahu({ judul: 'Kata sandi diubah', teks: 'Gunakan kata sandi baru saat masuk berikutnya.' });
+    }
+  }, [state?.sandiDiubah, p.peran, galatUrl]);
 
   useEffect(() => {
     if (!p.galat && !galatUrl) return;
