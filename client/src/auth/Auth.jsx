@@ -102,21 +102,25 @@ function PeringatanSesi({ jenis, onTutup }) {
 const galatForm = (pesan) => Object.assign(new Error(pesan), { tampil: true });
 
 function useKirim(fn) {
+  const berjalan = useRef(false);
   const [galat, setGalat] = useState(null);
   const [sibuk, setSibuk] = useState(false);
   async function kirim(e) {
     e.preventDefault();
+    if (berjalan.current) return;
+    berjalan.current = true;
     setGalat(null);
     setSibuk(true);
     try {
-      await fn(new FormData(e.target));
+      await fn(new FormData(e.currentTarget));
     } catch (err) {
       setGalat(err.tampil ? err.message : pesanAuth(err));
     } finally {
+      berjalan.current = false;
       setSibuk(false);
     }
   }
-  return { galat, sibuk, kirim };
+  return { galat, sibuk, kirim, hapusGalat: () => setGalat(null) };
 }
 
 export function Masuk() {
@@ -182,20 +186,36 @@ export function Masuk() {
   );
 }
 
-// Dua langkah seperti desain: (1) akun, (2) data akademik. Data langkah 2 disimpan sebagai metadata akun dan mengisi otomatis
-// formulir Data Diri saat pertama masuk (mahasiswa/Profile.jsx); verifikasi data tetap oleh Admin Prodi (FR-16).
+async function cekKetersediaan(kolom, nilai) {
+  try {
+    const { tersedia } = await api(`/publik/${kolom}/${nilai.trim()}`);
+    return tersedia;
+  } catch {
+    throw galatForm(`${kolom === 'npm' ? 'NPM' : 'Nomor telepon'} belum bisa diperiksa. Periksa koneksi dan coba lagi.`);
+  }
+}
+
 export function Daftar() {
   const navigate = useNavigate();
   const [langkah, setLangkah] = useState(1);
   const [isi, setIsi] = useState({});
   const [terkirim, setTerkirim] = useState(null);
-  const [galatLokal, setGalatLokal] = useState(null);
-  const { galat, sibuk, kirim } = useKirim(async (f) => {
+  const langkahAktif = useRef(null);
+  const { galat, sibuk, kirim, hapusGalat } = useKirim(async (f) => {
     const data = { ...isi, ...Object.fromEntries(f) };
+    if (langkah === 1) {
+      const lemah = tolakSandiLemah(data.password);
+      if (lemah) throw galatForm(lemah);
+      if (data.password !== data.ulang) throw galatForm('Kata sandi dan konfirmasinya tidak sama.');
+      if (!await cekKetersediaan('npm', data.npm)) throw galatForm('NPM ini sudah terdaftar pada akun lain. Jika ini NPM Anda, hubungi Admin Prodi.');
+      setIsi(data);
+      pindah(2);
+      return;
+    }
+
     const alamat = rapikanAlamat(data.alamat);
     if (!REGEX_ALAMAT.test(alamat)) throw galatForm(PESAN_ALAMAT);
-    const { tersedia } = await api(`/publik/telepon/${data.no_telepon.trim()}`).catch((e) => { throw galatForm(e.message); });
-    if (!tersedia) throw galatForm('Nomor telepon ini sudah dipakai akun lain.');
+    if (!await cekKetersediaan('telepon', data.no_telepon)) throw galatForm('Nomor telepon ini sudah dipakai akun lain.');
     const { data: hasil, error } = await supabase.auth.signUp({
       email: data.email.trim(),
       password: data.password,
@@ -203,24 +223,25 @@ export function Daftar() {
     });
     if (error) throw error;
     if (hasil.session) navigate(arahPeran, { replace: true });
-    else setTerkirim(data.email.trim());
+    else {
+      setIsi({});
+      setTerkirim(data.email.trim());
+    }
   });
 
-  async function lanjut(e) {
-    e.preventDefault();
-    const f = Object.fromEntries(new FormData(e.target));
-    const lemah = tolakSandiLemah(f.password);
-    if (lemah) return setGalatLokal(lemah);
-    if (f.password !== f.ulang) return setGalatLokal('Kata sandi dan konfirmasinya tidak sama.');
-    try {
-      const { tersedia } = await api(`/publik/npm/${f.npm.trim()}`);
-      if (!tersedia) return setGalatLokal('NPM ini sudah terdaftar pada akun lain. Jika ini NPM Anda, hubungi Admin Prodi.');
-    } catch (err) {
-      return setGalatLokal(err.message);
-    }
-    setGalatLokal(null);
-    setIsi(f);
-    setLangkah(2);
+  function pindah(tujuan) {
+    hapusGalat();
+    setLangkah(tujuan);
+    requestAnimationFrame(() => {
+      langkahAktif.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+  }
+
+  function kembali(e) {
+    const data = Object.fromEntries(new FormData(e.currentTarget.form));
+    setIsi({ ...isi, ...data });
+    pindah(1);
   }
 
   if (terkirim) {
@@ -232,28 +253,37 @@ export function Daftar() {
   }
   return (
     <Tata judul="Daftar Diri" kaki={<>Sudah punya akun? <Link to="/masuk">Masuk</Link></>}>
-      {langkah === 1 ? (
-        <form onSubmit={lanjut} className="auth-form" key="l1">
-          <Kolom label="Nama lengkap" name="nama" autoComplete="name" required maxLength={60} defaultValue={isi.nama} placeholder="Masukkan nama lengkap Anda" />
-          <Kolom label="NPM" name="npm" required inputMode="numeric" pattern={POLA_NPM} title={PESAN_NPM} defaultValue={isi.npm} placeholder="Masukkan NPM Anda" />
-          <Kolom label="Email" name="email" type="email" autoComplete="email" required defaultValue={isi.email} placeholder="Masukkan email Anda" />
-          <InputSandi label="Kata sandi" name="password" petunjuk={`Kata sandi ${ATURAN_SANDI}.`} autoComplete="new-password" maxLength={72} required defaultValue={isi.password} placeholder="Masukkan kata sandi Anda" />
-          <InputSandi label="Konfirmasi kata sandi" name="ulang" autoComplete="new-password" maxLength={72} required defaultValue={isi.ulang} placeholder="Ulangi kata sandi Anda" />
-          {galatLokal && <p className="pesan galat" role="alert">{galatLokal}</p>}
-          <button className="btn garis auth-tombol" type="submit">Selanjutnya →</button>
-        </form>
-      ) : (
-        <form onSubmit={kirim} className="auth-form" key="l2">
-          <Kolom label="Fakultas" value="Ilmu Komputer dan Teknologi Informasi" readOnly />
-          <Kolom label="Jurusan" value="Sistem Informasi" readOnly />
-          <label>Semester<select name="semester" required defaultValue={isi.semester ?? ''}><option value="" disabled>Pilih semester</option>{SEMESTER_PROFIL.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
-          <Kolom label="No. telepon" name="no_telepon" type="tel" required pattern="08[0-9]{8,11}" title="10–13 digit, diawali 08" defaultValue={isi.no_telepon} placeholder="Masukkan nomor telepon Anda" />
-          <Kolom label="Alamat" name="alamat" required minLength={10} maxLength={200} title={PESAN_ALAMAT} defaultValue={isi.alamat} placeholder="Masukkan alamat rumah Anda" />
-          {galat && <p className="pesan galat" role="alert">{galat}</p>}
-          <button className="btn isi auth-tombol" type="submit" disabled={sibuk || !supabaseSiap}>{sibuk ? 'Memproses…' : 'Daftar'}</button>
-          <button className="btn garis auth-tombol" type="button" onClick={() => setLangkah(1)}>← Kembali</button>
-        </form>
-      )}
+      <div className="auth-langkah" ref={langkahAktif} tabIndex={-1}>
+        <strong>Langkah {langkah} dari 2 · {langkah === 1 ? 'Data akun' : 'Data akademik dan kontak'}</strong>
+        <p>{langkah === 1 ? 'Selanjutnya, lengkapi semester, nomor telepon dan alamat.' : 'Periksa data sebelum mendaftar. Anda bisa kembali untuk memperbaiki data akun.'}</p>
+      </div>
+      <form onSubmit={kirim} className="auth-form" key={langkah}>
+        <fieldset disabled={sibuk}>
+          {langkah === 1 ? (
+            <>
+              <Kolom label="Nama lengkap" name="nama" autoComplete="name" required maxLength={60} defaultValue={isi.nama} placeholder="Masukkan nama lengkap Anda" />
+              <Kolom label="NPM" name="npm" required inputMode="numeric" pattern={POLA_NPM} title={PESAN_NPM} defaultValue={isi.npm} placeholder="Masukkan NPM Anda" />
+              <Kolom label="Email" name="email" type="email" autoComplete="email" required defaultValue={isi.email} placeholder="Masukkan email Anda" />
+              <InputSandi label="Kata sandi" name="password" petunjuk={`Kata sandi ${ATURAN_SANDI}.`} autoComplete="new-password" maxLength={72} required defaultValue={isi.password} placeholder="Masukkan kata sandi Anda" />
+              <InputSandi label="Konfirmasi kata sandi" name="ulang" autoComplete="new-password" maxLength={72} required defaultValue={isi.ulang} placeholder="Ulangi kata sandi Anda" />
+            </>
+          ) : (
+            <>
+              <Kolom label="Fakultas" value="Ilmu Komputer dan Teknologi Informasi" readOnly />
+              <Kolom label="Jurusan" value="Sistem Informasi" readOnly />
+              <label>Semester<select name="semester" required defaultValue={isi.semester ?? ''}><option value="" disabled>Pilih semester</option>{SEMESTER_PROFIL.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+              <Kolom label="No. telepon" name="no_telepon" type="tel" required pattern="08[0-9]{8,11}" title="10–13 digit, diawali 08" defaultValue={isi.no_telepon} placeholder="Masukkan nomor telepon Anda" />
+              <Kolom label="Alamat" name="alamat" required minLength={10} maxLength={200} title={PESAN_ALAMAT} defaultValue={isi.alamat} placeholder="Masukkan alamat rumah Anda" />
+            </>
+          )}
+        </fieldset>
+        {galat && <p className="pesan galat" role="alert">{galat}</p>}
+        <button className="btn isi auth-tombol" type="submit" disabled={sibuk}>
+          {langkah === 1 ? (sibuk ? 'Sedang memeriksa NPM…' : 'Selanjutnya →') : (sibuk ? 'Mendaftarkan akun…' : 'Daftar')}
+        </button>
+        <span className="sr" role="status">{sibuk && (langkah === 1 ? 'Sedang memeriksa NPM' : 'Mendaftarkan akun')}</span>
+        {langkah === 2 && <button className="btn garis auth-tombol" type="button" disabled={sibuk} onClick={kembali}>← Kembali</button>}
+      </form>
     </Tata>
   );
 }
