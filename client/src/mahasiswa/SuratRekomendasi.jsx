@@ -231,7 +231,7 @@ export function AjukanRekomendasi() {
                 {syarat.map((x) => (
                   <div key={x.jenis}>
                     <div className="judul-dok">{x.label}<span className={`pil${x.wajib ? ' wajib' : ''}`}>{x.wajib ? 'Wajib' : 'OPSIONAL · bisa di-skip'}</span></div>
-                    <Upload berkas={x.berkas} tautan={`/mahasiswa/rekomendasi/${draft.id}/dokumen/${x.jenis}`} onPilih={unggah(x.jenis)} onHapus={hapus(x.jenis)} />
+                    <Upload label={x.label} nonaktif={sibuk} berkas={x.berkas} tautan={`/mahasiswa/rekomendasi/${draft.id}/dokumen/${x.jenis}`} onPilih={unggah(x.jenis)} onHapus={hapus(x.jenis)} />
                   </div>
                 ))}
               </div>

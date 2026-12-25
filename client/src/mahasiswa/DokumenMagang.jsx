@@ -48,6 +48,7 @@ function BlokDokumen({ data, jenis, petunjuk, muat }) {
       {d.ada_ttd && <p className="banner-ok" role="status" style={{ marginBottom: 14 }}><strong>Laporan sudah ditandatangani dosen pendamping</strong><TautanBerkas className="btn isi kecil" style={{ marginTop: 8 }} path="/mahasiswa/dokumen-magang/laporan_akhir/ttd">Unduh Laporan Bertanda Tangan</TautanBerkas></p>}
       {data.batas_lewat && d.status !== 'disetujui' && <p className="banner-peringatan" role="status" style={{ marginBottom: 14 }}>Batas pengumpulan sudah lewat ({tanggalPanjang(data.batas_laporan)}). Hubungi Admin Prodi.</p>}
       <Upload
+        label={d.label}
         berkas={d.berkas}
         tautan={`/mahasiswa/dokumen-magang/${jenis}/berkas`}
         terkunci={terkunci}

@@ -247,7 +247,7 @@ export function LaporMandiri() {
             <div className="syarat-dok">
               <div>
                 <div className="judul-dok">Unggah Surat Penerimaan (PDF)<span className="pil wajib">Wajib</span></div>
-                <Upload berkas={n?.surat_penerimaan} tautan={n && `/mahasiswa/penerimaan/${n.id}/surat-penerimaan`} onPilih={unggah} />
+                <Upload label="Surat penerimaan" nonaktif={sibuk} berkas={n?.surat_penerimaan} tautan={n && `/mahasiswa/penerimaan/${n.id}/surat-penerimaan`} onPilih={unggah} />
               </div>
             </div>
             <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontWeight: 400, color: 'var(--blue-17)', marginTop: 16 }}>
@@ -351,7 +351,7 @@ export function AjukanKonversi() {
               <div className="syarat-dok">
                 <div>
                   <div className="judul-dok">Unggah Surat Penerimaan (PDF)<span className="pil wajib">Wajib</span></div>
-                  <Upload berkas={k?.surat_penerimaan} tautan={k && `/mahasiswa/konversi/${k.id}/surat-penerimaan`} onPilih={unggah('surat-penerimaan', true)} />
+                  <Upload label="Surat penerimaan" nonaktif={sibuk || Boolean(id && !k)} berkas={k?.surat_penerimaan} tautan={k && `/mahasiswa/konversi/${k.id}/surat-penerimaan`} onPilih={unggah('surat-penerimaan', true)} />
                 </div>
               </div>
               {galat && <p className="pesan galat" role="alert" style={{ marginTop: 16 }}>{galat}</p>}
@@ -373,7 +373,7 @@ export function AjukanKonversi() {
                   : <span className="badge kuning">Belum disediakan prodi</span>}
               </div>
               <h2 style={{ marginTop: 24 }}>B. Upload Silabus <span className="pil wajib">Wajib</span></h2>
-              <Upload berkas={k.silabus} tautan={`/mahasiswa/konversi/${k.id}/silabus`} onPilih={unggah('silabus')} />
+              <Upload label="Silabus magang" nonaktif={sibuk} berkas={k.silabus} tautan={`/mahasiswa/konversi/${k.id}/silabus`} onPilih={unggah('silabus')} />
               {galat && <p className="pesan galat" role="alert" style={{ marginTop: 16 }}>{galat}</p>}
               <div className="baris-aksi">
                 <button type="button" className="btn garis" onClick={() => setTahap(0)}>Kembali</button>

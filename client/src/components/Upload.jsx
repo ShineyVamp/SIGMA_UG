@@ -4,59 +4,86 @@ import TautanBerkas from './Berkas.jsx';
 
 const MAKS = 2 * 1024 * 1024;
 
-// Area unggah satu PDF (maks. 2 MB). onPilih(file) harus melempar galat bila server menolak.
-export default function Upload({ berkas, tautan, onPilih, onHapus, terkunci = false }) {
-  const [sibuk, setSibuk] = useState(false);
+export default function Upload({ label, berkas, tautan, onPilih, onHapus, terkunci = false, nonaktif = false }) {
+  const [proses, setProses] = useState('');
   const [galat, setGalat] = useState(null);
   const [seret, setSeret] = useState(false);
   const input = useRef(null);
+  const berjalan = useRef(false);
+  const diblokir = terkunci || nonaktif || Boolean(proses);
 
-  async function pilih(file) {
-    if (!file) return;
+  async function jalankan(pesan, aksi) {
+    if (diblokir || berjalan.current) return;
+    berjalan.current = true;
+    setProses(pesan);
     setGalat(null);
-    if (file.type !== 'application/pdf' || file.size > MAKS) return setGalat('Berkas harus PDF dengan ukuran maksimal 2 MB.');
-    setSibuk(true);
     try {
-      await onPilih(file);
+      await aksi();
     } catch (e) {
       setGalat(e.message);
     } finally {
-      setSibuk(false);
-      if (input.current) input.current.value = '';
+      berjalan.current = false;
+      setProses('');
     }
   }
 
-  const masukan = <input ref={input} type="file" accept="application/pdf" hidden onChange={(e) => pilih(e.target.files[0])} />;
+  function pilih(file) {
+    if (!file || diblokir || berjalan.current) return;
+    if (file.type !== 'application/pdf') return setGalat('Pilih berkas dalam format PDF.');
+    if (file.size > MAKS) return setGalat('Ukuran PDF melebihi 2 MB. Pilih berkas yang lebih kecil.');
+    jalankan('Mengunggah…', () => onPilih(file));
+  }
+
+  function bukaPemilih() {
+    if (!diblokir && !berjalan.current) input.current.click();
+  }
 
   return (
-    <>
-      {berkas ? (
-        <div className="berkas">
-          <span className="berkas-ikon" aria-hidden="true">▤</span>
-          <div className="berkas-isi">
-            <p className="berkas-nama">{berkas.nama} {berkas.ukuran != null && <small>{ukuranBerkas(berkas.ukuran)}</small>}</p>
-            <span className="bar"><span /></span>
-          </div>
-          <span className="badge hijau">Terunggah</span>
-          {tautan && <TautanBerkas className="aksi-kecil" path={tautan}>Lihat</TautanBerkas>}
-          {!terkunci && <button type="button" className="aksi-kecil" disabled={sibuk} onClick={() => input.current.click()}>{sibuk ? 'Mengunggah…' : 'Ganti'}</button>}
-          {!terkunci && onHapus && <button type="button" className="hapus" aria-label="Hapus berkas" disabled={sibuk} onClick={onHapus}>✕</button>}
-          {masukan}
-        </div>
-      ) : (
-        <div
-          className={`dropzone${seret ? ' seret' : ''}`}
-          onDragOver={(e) => { e.preventDefault(); setSeret(true); }}
-          onDragLeave={() => setSeret(false)}
-          onDrop={(e) => { e.preventDefault(); setSeret(false); pilih(e.dataTransfer.files[0]); }}
-        >
-          <span aria-hidden="true">⇪</span>
-          <p>{sibuk ? 'Mengunggah…' : 'Tarik & lepas atau klik — PDF maks. 2 MB'}</p>
-          <button type="button" className="btn garis kecil" disabled={sibuk || terkunci} onClick={() => input.current.click()}>Pilih File</button>
-          {masukan}
-        </div>
-      )}
+    <div className="unggah" role="group" aria-label={label}>
+      <input ref={input} type="file" accept="application/pdf" hidden disabled={diblokir}
+        onChange={(event) => {
+          const file = event.target.files[0];
+          event.target.value = '';
+          pilih(file);
+        }} />
+      <div
+        className={`${berkas ? 'berkas' : 'dropzone'}${seret && !diblokir ? ' seret' : ''}`}
+        onDragOver={(event) => {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = diblokir ? 'none' : 'copy';
+          setSeret(!diblokir);
+        }}
+        onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSeret(false); }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setSeret(false);
+          pilih(event.dataTransfer.files[0]);
+        }}
+      >
+        {berkas ? (
+          <>
+            <div className="berkas-isi">
+              <p className="berkas-nama">{berkas.nama}</p>
+              {berkas.ukuran != null && <span>{ukuranBerkas(berkas.ukuran)}</span>}
+            </div>
+            <div className="berkas-aksi">
+              <span className="badge hijau" role="status">{proses || (seret && !diblokir ? 'Lepas untuk mengganti' : 'Terunggah')}</span>
+              {tautan && <TautanBerkas className="aksi-kecil" path={tautan}>Lihat</TautanBerkas>}
+              {!terkunci && <button type="button" className="aksi-kecil" disabled={diblokir} onClick={bukaPemilih}>Ganti</button>}
+              {!terkunci && onHapus && (
+                <button type="button" className="aksi-kecil hapus" disabled={diblokir}
+                  onClick={() => jalankan('Menghapus…', onHapus)}>Hapus</button>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <p role="status">{proses || (terkunci ? 'Unggahan terkunci' : 'Seret PDF ke sini (maks. 2 MB)')}</p>
+            <button type="button" className="btn garis kecil" disabled={diblokir} onClick={bukaPemilih}>Pilih File</button>
+          </>
+        )}
+      </div>
       {galat && <p className="pesan galat" role="alert">{galat}</p>}
-    </>
+    </div>
   );
 }
