@@ -4,7 +4,7 @@ import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — monitoring magang (hanya baca). Admin memantau pengumpulan dokumen akhir mahasiswa; pemeriksaan dokumen
 // dilakukan Dosen Pendamping (FR-14), jadi halaman ini tidak punya tombol setujui/tolak.
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useApi } from '../api';
 import Badge from '../components/Badge.jsx';
 import DaftarPratinjau from '../components/Pratinjau.jsx';
@@ -16,12 +16,22 @@ const STATUS_DOK = { belum_lengkap: ['Belum Lengkap', 'merah'], menunggu: ['Menu
 const Lencana = ({ peta, nilai }) => <span className={`badge ${peta[nilai][1]}`}>{peta[nilai][0]}</span>;
 
 export function DaftarMonitoring() {
-  const [{ cari, magang, dokumen, halaman }, saringDaftar] = useFilterDaftar({ cari: '', magang: 'semua', dokumen: 'semua', halaman: 1 });
+  const [params, setParams] = useSearchParams();
+  const [{ cari, halaman }, saringDaftar] = useFilterDaftar({ cari: '', halaman: 1 });
+  const magang = Object.hasOwn(STATUS_MAGANG, params.get('magang')) ? params.get('magang') : 'semua';
+  const dokumen = Object.hasOwn(STATUS_DOK, params.get('dokumen')) ? params.get('dokumen') : 'semua';
   const { data, error } = useApi(`/admin/monitoring?q=${encodeURIComponent(cari)}&magang=${magang}&dokumen=${dokumen}&halaman=${halaman}`);
   const detail = useDetailDaftar(data);
   const s = data?.stat;
   const kartu = [['Total Mahasiswa Magang', s?.total], ['Magang Berjalan', s?.berjalan], ['Menunggu Pengumpulan', s?.menunggu_pengumpulan], ['Dokumen Belum Lengkap', s?.belum_lengkap], ['Menunggu Pemeriksaan', s?.menunggu_pemeriksaan], ['Selesai Diperiksa', s?.selesai_diperiksa]];
-  const saring = (nama) => (e) => saringDaftar({ [nama]: e.target.value, halaman: 1 });
+  const saring = (nama) => (e) => {
+    const nilai = e.target.value;
+    if (nama === 'cari') return saringDaftar({ cari: nilai, halaman: 1 });
+    const filter = new URLSearchParams(params);
+    if (nilai === 'semua') filter.delete(nama);
+    else filter.set(nama, nilai);
+    setParams(filter, { replace: true, state: { filter: { cari, halaman: 1 } } });
+  };
   const jumlahHalaman = data ? Math.max(1, Math.ceil(data.total / data.per_halaman)) : 1;
 
   return (
@@ -44,6 +54,9 @@ export function DaftarMonitoring() {
             <option value="semua">Semua Status Dokumen</option><option value="belum_lengkap">Belum Lengkap</option><option value="menunggu">Menunggu Pemeriksaan</option><option value="selesai">Selesai Diperiksa</option>
           </select>
         </div>
+        {dokumen === 'belum_lengkap' && (
+          <p className="banner-info">Daftar ini menampilkan status Belum Lengkap. Angka di ringkasan menghitung semua mahasiswa yang belum mengunggah seluruh dokumen wajib, termasuk yang sedang menunggu pemeriksaan.</p>
+        )}
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.data.length === 0 ? (
           <p className="kosong">Belum ada data monitoring yang cocok.</p>
         ) : (

@@ -1,0 +1,29 @@
+.dasbor-admin { container: dasbor / inline-size; }
+.dasbor-admin .admin-baris { align-items: start; }
+.dasbor-ruang { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px clamp(24px, 4vw, 64px); }
+.dasbor-ruang section { min-width: 0; }
+.dasbor-ruang h2 { margin-bottom: 8px; }
+.dasbor-angka {
+  display: grid; grid-template-columns: minmax(44px, auto) 1fr auto; gap: 16px;
+  align-items: center; padding: 13px 6px; border-top: 1px solid var(--grey-92); color: var(--blue-17);
+}
+.dasbor-angka strong { font-size: 24px; font-weight: 600; color: var(--violet-24); line-height: 1.25; }
+.dasbor-angka [aria-hidden] { font-weight: 600; color: var(--violet-33); font-size: 18px; }
+.dasbor-angka + .admin-redup { margin-top: -6px; }
+.dasbor-bawah { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); padding-top: 26px; border-top: 1px solid var(--violet-89); }
+.dasbor-terbaru { list-style: none; padding: 0; margin: 14px 0; }
+.dasbor-terbaru a { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 8px 14px; padding: 13px 6px; border-bottom: 1px solid var(--grey-92); }
+.dasbor-terbaru a > span { color: var(--violet-33); font-weight: 600; font-size: 13px; }
+.dasbor-terbaru a:hover, .dasbor-terbaru a:focus-visible, a.dasbor-angka:hover, a.dasbor-angka:focus-visible { background: #f6f3fb; }
+.dasbor-bawah .admin-aksi { gap: 4px 18px; }
+.dasbor-periode .tenggat { margin-top: 16px; }
+@container dasbor (max-width: 780px) {
+  .dasbor-ruang { grid-template-columns: minmax(0, 1fr); }
+  .dasbor-angka { gap: 10px; padding: 10px 4px; }
+  .dasbor-angka strong { font-size: 21px; }
+}
+@container dasbor (max-width: 480px) {
+  .dasbor-terbaru a { grid-template-columns: 1fr auto; }
+  .dasbor-terbaru a > span { grid-column: 2; grid-row: 1 / 3; }
+  .dasbor-terbaru a > div:nth-child(2) { color: var(--violet-39); }
+}
