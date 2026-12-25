@@ -1,13 +1,10 @@
 import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
 import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
-// PERAN: ADMIN PRODI — surat rekomendasi (FR-03, FR-04, FR-05).
-// Menyetujui pengajuan = surat langsung terbit (tidak ada langkah terbit terpisah). Daftar: cari, filter status, validasi massal (FR-04).
-// Detail: pemeriksaan per pengajuan (setujui, minta perbaikan, tolak) atau ringkasan pengajuan yang sudah disetujui.
 import { useEffect, useRef, useState } from 'react';
 import { GagalMuat, Identitas, useTindakan } from './Tindakan.jsx';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { api, bukaBerkas, useAksi, useApi } from '../api';
+import { api, bukaBerkas, useApi } from '../api';
 import UnduhBerkas from '../components/UnduhBerkas.jsx';
 import Badge from '../components/Badge.jsx';
 import Dialog from '../components/Dialog.jsx';
@@ -207,43 +204,73 @@ async function ttdKeDataUrl(file) {
   const img = await createImageBitmap(file);
   const skala = Math.min(1, 600 / img.width, 300 / img.height);
   const kanvas = document.createElement('canvas');
-  kanvas.width = Math.round(img.width * skala);
-  kanvas.height = Math.round(img.height * skala);
-  kanvas.getContext('2d').drawImage(img, 0, 0, kanvas.width, kanvas.height);
-  return kanvas.toDataURL('image/png');
+  kanvas.width = Math.max(1, Math.round(img.width * skala));
+  kanvas.height = Math.max(1, Math.round(img.height * skala));
+  try {
+    kanvas.getContext('2d').drawImage(img, 0, 0, kanvas.width, kanvas.height);
+    return kanvas.toDataURL('image/png');
+  } finally {
+    img.close();
+  }
 }
 
-// Isian admin saat menerbitkan surat (GUIDE PENGISIAN SURAT REKOM): nomor surat dan tanda tangan digital Ketua Prodi, lalu pratinjau sebelum terbit.
-function DialogTerbit({ p, ulang, sibuk, jalan, onTutup, onKirim }) {
-  const [surat, setSurat] = useState({ nomor_surat: '', ttd: '' });
-  const [galatTtd, setGalatTtd] = useState(null);
+function DialogTerbit({ p, ulang, onTutup, tindakan, kirim }) {
+  const { aktif, sibuk, jalankan, galat, hapusGalat } = tindakan;
+  const [nomor, setNomor] = useState('');
+  const [ttd, setTtd] = useState('');
+  const [proses, setProses] = useState(false);
+  const [galatTtd, setGalatTtd] = useState('');
+  const berkas = useRef(null);
+  const terkunci = sibuk || proses || !!galatTtd;
+  const surat = { nomor_surat: nomor.trim(), ttd };
+
   async function pilihTtd(file) {
-    setGalatTtd(null);
-    if (!file) return setSurat((x) => ({ ...x, ttd: '' }));
+    hapusGalat();
+    setTtd('');
+    setGalatTtd('');
+    if (!file) return;
     if (!['image/png', 'image/jpeg'].includes(file.type)) return setGalatTtd('Pilih gambar PNG atau JPG.');
-    const url = await ttdKeDataUrl(file);
-    if (url.length > 80_000) return setGalatTtd('Gambar tanda tangan terlalu besar. Pakai gambar yang lebih sederhana (maks. 60 KB).');
-    setSurat((x) => ({ ...x, ttd: url }));
+    setProses(true);
+    try {
+      const url = await ttdKeDataUrl(file);
+      if (url.length > 80_000) return setGalatTtd('Gambar terlalu besar. Gunakan tanda tangan yang lebih sederhana (maks. 60 KB).');
+      setTtd(url);
+    } catch {
+      setGalatTtd('Tanda tangan tidak terbaca. Pilih gambar PNG atau JPG lain, atau gunakan tanda tangan bawaan.');
+    } finally {
+      setProses(false);
+    }
   }
+
   return (
-    <Dialog judul={ulang ? 'Terbitkan Ulang Surat' : 'Setujui dan Terbitkan Surat'} onTutup={onTutup}>
-      <p className="isi">{ulang ? 'Surat diganti dengan nomor atau tanda tangan baru. Tanggal surat tetap tanggal persetujuan.' : <>Surat rekomendasi untuk <strong>{p.mahasiswa.nama}</strong> akan langsung diterbitkan dan bisa diunduh mahasiswa.</>}</p>
+    <Dialog lebar={560} judul={ulang ? 'Terbitkan Ulang Surat' : 'Setujui dan Terbitkan Surat'} onTutup={onTutup} sibuk={sibuk}>
+      <Identitas mahasiswa={p.mahasiswa} perusahaan={p.nama_perusahaan} />
+      <p className="isi">{ulang ? 'Surat lama akan diganti. Tanggal surat tetap tanggal persetujuan.' : 'Setelah disetujui, surat langsung terbit dan bisa diunduh mahasiswa.'}</p>
       <div className="aksi-form">
         <label>Nomor surat
-          <input maxLength={50} value={surat.nomor_surat} onChange={(e) => setSurat({ ...surat, nomor_surat: e.target.value })} placeholder={ulang ? p.surat?.nomor_surat : 'Contoh: 118/PS-SI/S1/VIII/2026'} />
+          <input maxLength={50} disabled={sibuk} value={nomor} onChange={(e) => { setNomor(e.target.value); hapusGalat(); }}
+            placeholder={ulang ? p.surat?.nomor_surat : 'Contoh 118/PS-SI/S1/VIII/2026'} aria-describedby="petunjuk-nomor" />
         </label>
-        <p className="catatan-kecil" style={{ marginTop: -6 }}>{ulang ? 'Kosongkan untuk tetap memakai nomor sekarang.' : 'Kosongkan untuk nomor otomatis (NNN/REK/SI-UG/BLN/TTTT).'}</p>
-        <label>Tanda tangan digital Ketua Prodi (PNG/JPG, opsional)
-          <input type="file" accept="image/png,image/jpeg" onChange={(e) => pilihTtd(e.target.files[0])} />
+        <p className="admin-redup" id="petunjuk-nomor">{ulang ? 'Kosongkan untuk tetap memakai nomor sekarang.' : 'Kosongkan untuk nomor otomatis (NNN/REK/SI-UG/BLN/TTTT).'}</p>
+        <label>Tanda tangan digital Ketua Prodi (opsional)
+          <input ref={berkas} type="file" accept="image/png,image/jpeg" disabled={sibuk || proses} aria-describedby="petunjuk-ttd"
+            onChange={(e) => pilihTtd(e.target.files[0])} />
         </label>
-        <p className="catatan-kecil" style={{ marginTop: -6 }}>Tanpa unggahan, dipakai tanda tangan bawaan sistem.</p>
-        {surat.ttd && <img src={surat.ttd} alt="Tanda tangan yang akan dipakai" style={{ maxHeight: 64, justifySelf: 'start' }} />}
+        <p className="admin-redup" id="petunjuk-ttd">Gunakan PNG atau JPG. Tanpa unggahan, surat memakai tanda tangan bawaan sistem.</p>
+        {proses && <p role="status">Memproses tanda tangan…</p>}
         {galatTtd && <p className="pesan galat" role="alert">{galatTtd}</p>}
+        {ttd && <img className="rek-ttd" src={ttd} alt="Tanda tangan yang akan dipakai" />}
+        {(ttd || galatTtd) && <button className="btn garis kecil" disabled={sibuk} onClick={() => { berkas.current.value = ''; pilihTtd(null); }}>Gunakan tanda tangan bawaan</button>}
       </div>
+      {galat && <p className="pesan galat" role="alert">{galat}</p>}
       <div className="dialog-aksi">
-        <button className="btn garis" onClick={onTutup}>Batal</button>
-        <button className="btn garis" disabled={sibuk || !!galatTtd} onClick={() => jalan(() => bukaBerkas(`/admin/rekomendasi/${p.id}/pratinjau`, surat))}>Pratinjau PDF</button>
-        <button className="btn isi" disabled={sibuk || !!galatTtd} onClick={() => onKirim(surat)}>{sibuk ? 'Menerbitkan…' : ulang ? 'Terbitkan Ulang' : 'Setujui dan Terbitkan'}</button>
+        <button className="btn garis" disabled={sibuk} onClick={onTutup}>Batal</button>
+        <button className="btn garis" disabled={terkunci} onClick={() => jalankan('pratinjau', () => bukaBerkas(`/admin/rekomendasi/${p.id}/pratinjau`, surat))}>
+          {aktif === 'pratinjau' ? 'Menyiapkan PDF…' : 'Pratinjau PDF'}
+        </button>
+        <button className="btn isi" disabled={terkunci} onClick={() => kirim(ulang ? 'surat/ulang' : 'setujui', surat, ulang ? 'Surat diterbitkan ulang.' : 'Pengajuan disetujui dan surat diterbitkan.')}>
+          {aktif === 'kirim' ? 'Menerbitkan…' : ulang ? 'Terbitkan Ulang' : 'Setujui dan Terbitkan'}
+        </button>
       </div>
     </Dialog>
   );
@@ -252,14 +279,45 @@ function DialogTerbit({ p, ulang, sibuk, jalan, onTutup, onKirim }) {
 export function DetailRekomendasiAdmin() {
   const daftar = useKembaliDaftar('/admin/rekomendasi');
   const { id } = useParams();
-  const { data: p, error, muat } = useApi(`/admin/rekomendasi/${id}`);
-  const [catatan, setCatatan] = useState('');
-  const [mode, setMode] = useState(null); // 'setuju' | 'ulang' | 'perbaikan' | 'tolak' | null
-  const { sibuk, galat, jalan } = useAksi(muat);
-  const kirim = (rute, body, pesan) => jalan(async () => { await api(`/admin/rekomendasi/${rute}`, { method: 'POST', body }); setMode(null); setCatatan(''); }, pesan);
+  const detail = useApi(`/admin/rekomendasi/${id}`);
+  return (
+    <div className="halaman admin-lebar kerja-admin">
+      <Link {...daftar} className="kembali">← Kembali ke daftar</Link>
+      {detail.error ? <GagalMuat judul="Pengajuan gagal dimuat." {...detail} /> : !detail.data ? <Muat /> : (
+        <Pemeriksaan key={id} p={detail.data} muat={detail.muat} />
+      )}
+    </div>
+  );
+}
 
-  if (error) return <p className="sub" role="alert">{error.message}</p>;
-  if (!p) return <Muat />;
+function Pemeriksaan({ p, muat }) {
+  const [catatan, setCatatan] = useState({ perbaikan: '', tolak: '' });
+  const [mode, setMode] = useState(null);
+  const [konfirmasi, setKonfirmasi] = useState(false);
+  const [pesan, setPesan] = useState('');
+  const tindakan = useTindakan();
+  const { sibuk, galat, hapusGalat } = tindakan;
+  const tolak = mode === 'tolak';
+  const alasan = catatan[mode]?.trim() ?? '';
+
+  function pilihMode(aksi) {
+    hapusGalat();
+    setKonfirmasi(false);
+    setMode(aksi);
+    setPesan('');
+  }
+
+  function kirim(rute, body, hasil) {
+    tindakan.jalankan('kirim', async () => {
+      await api(`/admin/rekomendasi/${p.id}/${rute}`, { method: 'POST', body });
+      await muat();
+      setMode(null);
+      setKonfirmasi(false);
+      setCatatan({ perbaikan: '', tolak: '' });
+      setPesan(hasil);
+    });
+  }
+
   const m = p.mahasiswa;
   const terverifikasi = m.status_verifikasi === 'terverifikasi';
   const berkas = DOKUMEN.map(([jenis, label]) => {
@@ -269,13 +327,12 @@ export function DetailRekomendasiAdmin() {
   const terbit = p.status === 'diterbitkan';
 
   return (
-    <div className="halaman admin-lebar">
+    <>
       <header className="masuk">
         <h1 className="judul">{terbit ? 'Detail Pengajuan Surat Rekomendasi' : 'Detail Pemeriksaan Surat Rekomendasi'}</h1>
         <p className="sub">Pengajuan {m.nama} · {tanggalAngka(p.diajukan_pada)} · {p.nomor}</p>
       </header>
-      <Link {...daftar} className="kembali">← Kembali ke daftar</Link>
-      {galat && <p className="banner-galat" role="alert">{galat}</p>}
+      {pesan && <p className="banner-ok" role="status">{pesan}</p>}
       {p.status === 'ditolak' && <p className="banner-galat" role="status"><strong>Pengajuan ditolak</strong>{p.alasan_penolakan}</p>}
       {p.status === 'draft' && <p className="banner-peringatan" role="status"><strong>Perlu perbaikan dari mahasiswa</strong>{p.alasan_penolakan}</p>}
 
@@ -356,11 +413,11 @@ export function DetailRekomendasiAdmin() {
                 <RiwayatStatus item={p.riwayat_detail} />
               </section>
               <section className="kartu">
-                <h2>Preview Surat</h2>
+                <h2>Pratinjau Surat</h2>
                 <div className="aksi-keputusan">
                   <TautanBerkas className="btn isi" path={`/admin/rekomendasi/${p.id}/surat`}>Lihat Surat (PDF)</TautanBerkas>
                   <UnduhBerkas path={`/admin/rekomendasi/${p.id}/surat`} nama={`${p.surat.nomor_surat.replaceAll('/', '-')}.pdf`} />
-                  <button type="button" className="btn garis" disabled={sibuk} onClick={() => setMode('ulang')}>Terbitkan Ulang</button>
+                  <button type="button" className="btn garis" disabled={sibuk} onClick={() => pilihMode('ulang')}>Terbitkan Ulang</button>
                 </div>
                 <p className="catatan-kecil">Terbitkan ulang untuk mengganti nomor surat atau tanda tangan. Mahasiswa otomatis mengunduh versi terbaru.</p>
               </section>
@@ -370,34 +427,57 @@ export function DetailRekomendasiAdmin() {
               <section className="kartu">
                 <h2>Keputusan Pemeriksaan</h2>
                 {p.status === 'diajukan' && (
-                  <div className="aksi-keputusan">
-                    <button className="btn isi" disabled={sibuk || !terverifikasi || !p.syarat.lolos} title={!terverifikasi ? 'Verifikasi data diri mahasiswa dulu' : !p.syarat.lolos ? 'Ada syarat yang belum terpenuhi' : ''} onClick={() => setMode('setuju')}>Setujui Pengajuan</button>
-                    <button className="btn garis" disabled={sibuk} onClick={() => setMode(mode === 'perbaikan' ? null : 'perbaikan')}>Minta Perbaikan</button>
-                    <button className="btn garis bahaya" disabled={sibuk} onClick={() => setMode(mode === 'tolak' ? null : 'tolak')}>Tolak Pengajuan</button>
-                  </div>
+                  <>
+                    <Identitas mahasiswa={m} perusahaan={p.nama_perusahaan} />
+                    {(!terverifikasi || !p.syarat.lolos) && <p className="admin-redup">
+                      {!terverifikasi ? 'Verifikasi data diri mahasiswa sebelum menyetujui.' : 'Persetujuan belum tersedia karena ada syarat akademik yang belum terpenuhi.'}
+                    </p>}
+                    <div className="aksi-keputusan">
+                      <button className="btn isi" disabled={sibuk || !terverifikasi || !p.syarat.lolos} onClick={() => pilihMode('setuju')}>Setujui Pengajuan</button>
+                      <button className="btn garis" disabled={sibuk} aria-expanded={mode === 'perbaikan'} onClick={() => pilihMode(mode === 'perbaikan' ? null : 'perbaikan')}>Minta Perbaikan</button>
+                      <button className="btn garis bahaya" disabled={sibuk} aria-expanded={tolak} onClick={() => pilihMode(tolak ? null : 'tolak')}>Tolak Pengajuan</button>
+                    </div>
+                    {(mode === 'perbaikan' || tolak) && (
+                      <div className="aksi-form">
+                        <label>{tolak ? 'Alasan penolakan' : 'Catatan perbaikan'} (minimal 5 karakter)
+                          <textarea rows={4} required minLength={5} maxLength={500} value={catatan[mode]} aria-describedby="batas-catatan"
+                            onChange={(e) => setCatatan({ ...catatan, [mode]: e.target.value })} />
+                        </label>
+                        <p id="batas-catatan" className="admin-redup">Mahasiswa akan menerima pesan ini. {alasan.length}/500 karakter.</p>
+                        <button className="btn garis" disabled={sibuk || alasan.length < 5} onClick={() => setKonfirmasi(true)}>
+                          {tolak ? 'Tinjau penolakan' : 'Tinjau permintaan perbaikan'}
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
                 {p.status === 'ditolak' && <p className="isi">Pengajuan ini sudah ditolak. Mahasiswa bisa mengajukan ulang.</p>}
                 {p.status === 'draft' && <p className="isi">Pengajuan dikembalikan ke mahasiswa untuk diperbaiki.</p>}
-                {!terverifikasi && p.status === 'diajukan' && <p className="catatan-kecil">Verifikasi data diri mahasiswa terlebih dahulu sebelum menyetujui.</p>}
-                {(mode === 'perbaikan' || mode === 'tolak') && (
-                  <form className="aksi-form" onSubmit={(e) => { e.preventDefault(); kirim(`${p.id}/${mode === 'tolak' ? 'tolak' : 'perbaikan'}`, mode === 'tolak' ? { alasan: catatan } : { catatan }, mode === 'tolak' ? { judul: 'Pengajuan ditolak', teks: 'Alasan penolakan dikirim ke mahasiswa.' } : { judul: 'Perbaikan diminta', teks: 'Pengajuan dikembalikan ke mahasiswa beserta catatan.' }); }}>
-                    <label>{mode === 'tolak' ? 'Alasan penolakan' : 'Catatan perbaikan'}
-                      <textarea rows={3} required minLength={5} maxLength={500} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Ditampilkan kepada mahasiswa" />
-                    </label>
-                    <button className={`btn ${mode === 'tolak' ? 'garis bahaya' : 'isi'}`} type="submit" disabled={sibuk} style={{ justifySelf: 'start' }}>{mode === 'tolak' ? 'Kirim Penolakan' : 'Kirim Permintaan Perbaikan'}</button>
-                  </form>
-                )}
               </section>
-              {p.riwayat_detail.length > 0 && <section className="kartu"><h2>Riwayat Perubahan Status</h2><RiwayatStatus item={p.riwayat_detail} /></section>}
+              {p.riwayat_detail?.length > 0 && <section className="kartu"><h2>Riwayat Perubahan Status</h2><RiwayatStatus item={p.riwayat_detail} /></section>}
             </>
           )}
         </div>
       </div>
 
-      {(mode === 'setuju' || mode === 'ulang') && (
-        <DialogTerbit p={p} ulang={mode === 'ulang'} sibuk={sibuk} jalan={jalan} onTutup={() => setMode(null)}
-          onKirim={(surat) => kirim(mode === 'ulang' ? `${p.id}/surat/ulang` : `${p.id}/setujui`, surat, mode === 'ulang' ? { judul: 'Surat diterbitkan ulang', teks: 'Mahasiswa kini mengunduh versi terbaru.' } : { judul: 'Pengajuan disetujui', teks: 'Surat rekomendasi sudah diterbitkan.' })} />
+      {konfirmasi && (
+        <Dialog judul={tolak ? 'Tolak pengajuan ini?' : 'Kirim permintaan perbaikan?'} onTutup={() => setKonfirmasi(false)} sibuk={sibuk}>
+          <Identitas mahasiswa={m} perusahaan={p.nama_perusahaan} />
+          <p className="isi">{tolak ? 'Mahasiswa akan menerima alasan penolakan dan bisa mengajukan ulang.' : 'Pengajuan dikembalikan ke mahasiswa dengan catatan berikut.'}</p>
+          <p className="admin-kutip">{alasan}</p>
+          {galat && <p className="pesan galat" role="alert">{galat}</p>}
+          <div className="dialog-aksi">
+            <button className="btn garis" disabled={sibuk} onClick={() => setKonfirmasi(false)}>Kembali</button>
+            <button className={tolak ? 'btn garis bahaya' : 'btn isi'} disabled={sibuk || alasan.length < 5}
+              onClick={() => kirim(mode, tolak ? { alasan } : { catatan: alasan }, tolak ? 'Penolakan dikirim ke mahasiswa.' : 'Perbaikan diminta.')}>
+              {sibuk ? 'Mengirim…' : tolak ? 'Kirim Penolakan' : 'Kirim Permintaan Perbaikan'}
+            </button>
+          </div>
+        </Dialog>
       )}
-    </div>
+      {(mode === 'setuju' || mode === 'ulang') && (
+        <DialogTerbit p={p} ulang={mode === 'ulang'} tindakan={tindakan} onTutup={() => pilihMode(null)} kirim={kirim} />
+      )}
+    </>
   );
 }
