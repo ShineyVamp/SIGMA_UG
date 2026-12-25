@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './supabase';
 import { beritahu } from './components/Pemberitahuan.jsx';
 
@@ -20,7 +20,7 @@ async function sesiBerakhir() {
 }
 
 // Satu pintu ke API. `berkas` mengirim PDF mentah (nama asli lewat header X-Filename).
-export async function api(path, { method = 'GET', body, berkas } = {}) {
+export async function api(path, { method = 'GET', body, berkas, signal } = {}) {
   const headers = await header();
   let payload;
   if (berkas) {
@@ -31,7 +31,7 @@ export async function api(path, { method = 'GET', body, berkas } = {}) {
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const res = await fetch(`/api${path}`, { method, headers, body: payload });
+  const res = await fetch(`/api${path}`, { method, headers, body: payload, signal });
   const data = await res.json().catch(() => null);
   if (res.status === 409 && data?.kode === 'SESI_LAIN') await akunDipakaiLain();
   if (res.status === 401 && headers.Authorization) await sesiBerakhir();
@@ -75,17 +75,35 @@ export async function unduhBerkas(path, nama) {
 
 // `muat` mengambil ulang data setelah perubahan.
 export function useApi(path) {
-  const [state, setState] = useState({ data: null, error: null });
-  // path kosong (null) = tidak mengambil apa pun, untuk formulir "baru" yang berbagi halaman dengan formulir ubah.
-  const muat = useCallback(
-    () => (path ? api(path).then((data) => setState({ data, error: null }), (error) => setState((s) => ({ ...s, error }))) : Promise.resolve()),
-    [path],
-  );
+  const [state, setState] = useState({ path, data: null, error: null });
+  const aktif = useRef(null);
+
+  const muat = useCallback(async () => {
+    if (!path || aktif.current?.path !== path) return;
+    aktif.current.permintaan?.abort();
+    const permintaan = new AbortController();
+    aktif.current.permintaan = permintaan;
+    const { signal } = permintaan;
+    try {
+      const data = await api(path, { signal });
+      if (!signal.aborted) setState({ path, data, error: null });
+    } catch (error) {
+      if (!signal.aborted) setState((s) => ({ ...s, error }));
+    }
+  }, [path]);
+
   useEffect(() => {
-    setState({ data: null, error: null });
+    aktif.current = { path };
+    setState({ path, data: null, error: null });
     muat();
-  }, [muat]);
-  return { ...state, muat };
+    return () => {
+      aktif.current.permintaan?.abort();
+      aktif.current = null;
+    };
+  }, [path, muat]);
+
+  if (state.path !== path) return { data: null, error: null, muat };
+  return { data: state.data, error: state.error, muat };
 }
 
 // Menjalankan aksi (kirim ke server) dengan status sibuk/galat; `muat` mengambil ulang data setelah berhasil.
