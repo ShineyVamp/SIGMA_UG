@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import TautanBerkas from '../components/Berkas.jsx';
 import Dialog from '../components/Dialog.jsx';
@@ -16,11 +16,14 @@ function FormMandiri(props) {
   const proses = usePenerimaan(props);
   const { data: n, sibuk, aktif, formRef, galat, setGalat, yakin, setYakin, hapus, setHapus, berhasil } = proses;
   const judul = useRef(null);
+  const detail = useRef(null);
+  const { hash } = useLocation();
   const terkunci = n && n.status !== 'draft';
 
   useEffect(() => {
-    if (berhasil) judul.current?.focus();
-  }, [berhasil]);
+    if (hash === '#detail-mandiri' && terkunci) detail.current?.focus();
+    else if (berhasil) judul.current?.focus();
+  }, [berhasil, hash, terkunci]);
 
   function konfirmasi(buka) {
     setGalat('');
@@ -45,11 +48,16 @@ function FormMandiri(props) {
       <header>
         <h1 tabIndex={-1} ref={judul}>{terkunci ? 'Magang Mandiri Tercatat' : 'Lapor Magang Mandiri'}</h1>
         <p className="sub">Tanpa konversi SKS · Surat rekomendasi {n?.nomor_rekomendasi ?? props.surat?.nomor}</p>
+        {berhasil && (
+          <div className="sks-aksi">
+            <Link className="btn isi" to={`/konversi-sks/mandiri/${n.id}#detail-mandiri`} replace>Lihat detail</Link>
+          </div>
+        )}
       </header>
       {terkunci ? (
         <div className="sks-ruang">
           <section className="sks-form">
-            <h2>{n.nama_perusahaan}</h2>
+            <h2 ref={detail} id="detail-mandiri" tabIndex={-1}>{n.nama_perusahaan}</h2>
             <dl className="sks-data">
               <div><dt>Posisi atau divisi</dt><dd>{n.posisi}</dd></div>
               <div><dt>Periode magang</dt><dd>{rentang(n.tgl_mulai, n.tgl_selesai)}</dd></div>
@@ -70,7 +78,6 @@ function FormMandiri(props) {
             <p role="status">Penerimaan magang Anda telah dicatat tanpa pengajuan konversi SKS.</p>
             <div className="sks-aksi">
               <Link className="btn garis" to="/dashboard">Ke Dashboard</Link>
-              {berhasil && <Link className="btn isi" to={`/konversi-sks/mandiri/${n.id}`} replace>Lihat Detail</Link>}
             </div>
           </section>
         </div>

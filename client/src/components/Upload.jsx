@@ -72,7 +72,7 @@ export default function Upload({ label, berkas, tautan, onPilih, onHapus, terkun
               {!terkunci && <button type="button" className="aksi-kecil" disabled={diblokir} onClick={bukaPemilih}>Ganti</button>}
               {!terkunci && onHapus && (
                 <button type="button" className="aksi-kecil hapus" disabled={diblokir}
-                  onClick={() => jalankan('Menghapus…', onHapus)}>Hapus</button>
+                  onClick={() => { setGalat(null); onHapus(); }}>Hapus</button>
               )}
             </div>
           </>

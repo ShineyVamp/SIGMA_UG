@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { useApi } from '../api';
+import Berhasil from '../components/Berhasil.jsx';
 import Steps from '../components/Steps.jsx';
 import Upload from '../components/Upload.jsx';
 import TautanBerkas from '../components/Berkas.jsx';
@@ -23,6 +24,7 @@ function FormKonversi(props) {
   const judul = useRef(null);
 
   useEffect(() => {
+    if (berhasil) return;
     judul.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [tahap, berhasil]);
@@ -44,14 +46,9 @@ function FormKonversi(props) {
 
   if (berhasil) {
     return (
-      <div className="halaman sks">
-        <h1 tabIndex={-1} ref={judul}>Pengajuan Berhasil Dikirim</h1>
-        <p>{k.nomor} · {k.nama_perusahaan}. Admin Prodi akan memeriksa data dan kedua dokumen Anda.</p>
-        <div className="sks-aksi">
-          <Link className="btn isi" to={`/konversi-sks/riwayat/${k.id}`} replace>Lihat Status</Link>
-          <Link className="btn garis" to="/dashboard" replace>Ke Dashboard</Link>
-        </div>
-      </div>
+      <Berhasil judul="Pengajuan konversi terkirim" tujuan={`/konversi-sks/riwayat/${k.id}`}>
+        {k.nomor} · {k.nama_perusahaan}. Admin Prodi akan memeriksa data dan kedua dokumen Anda.
+      </Berhasil>
     );
   }
 

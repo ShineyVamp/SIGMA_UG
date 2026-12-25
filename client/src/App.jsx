@@ -7,7 +7,8 @@ import { ArahPeran, AturUlangPassword, Daftar, LupaPassword, Masuk } from './aut
 import MahasiswaShell from './mahasiswa/MahasiswaShell.jsx';
 import Dashboard from './mahasiswa/Dashboard.jsx';
 import Profile from './mahasiswa/Profile.jsx';
-import { AjukanRekomendasi, DetailRekomendasi, RiwayatRekomendasi } from './mahasiswa/SuratRekomendasi.jsx';
+import { AjukanRekomendasi } from './mahasiswa/SuratRekomendasi.jsx';
+import { DetailRekomendasi, RiwayatRekomendasi } from './mahasiswa/RiwayatRekomendasi.jsx';
 import KonversiSks, { AjukanKonversi, DetailKonversi, LaporMandiri, RiwayatKonversi } from './mahasiswa/KonversiSks.jsx';
 import DokumenMagang from './mahasiswa/DokumenMagang.jsx';
 import RiwayatMagang from './mahasiswa/RiwayatMagang.jsx';

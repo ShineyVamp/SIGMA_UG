@@ -1,83 +1,162 @@
-import Tabel from '../components/Tabel.jsx';
-import Muat from '../components/Muat.jsx';
-// PERAN: MAHASISWA (FR-02, FR-05, FR-10; UI-06, UI-07). Antrean validasi dan penerbitan surat milik Admin Prodi
-// (FR-03, FR-04) dibangun di src/admin/; admin mengubah pengajuan.status dan mengisi pengajuan.surat.
-import TautanBerkas from '../components/Berkas.jsx';
-import { useState } from 'react';
-import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
-import { api, unduhBerkas, useApi } from '../api';
-import { beritahu } from '../components/Pemberitahuan.jsx';
-import Badge from '../components/Badge.jsx';
+import { useRef, useState } from 'react';
+import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import { api, useApi } from '../api';
 import Berhasil from '../components/Berhasil.jsx';
+import Dialog from '../components/Dialog.jsx';
+import Muat from '../components/Muat.jsx';
+import { beritahu } from '../components/Pemberitahuan.jsx';
 import Steps from '../components/Steps.jsx';
 import Tabs from '../components/Tabs.jsx';
-import Timeline from '../components/Timeline.jsx';
 import Upload from '../components/Upload.jsx';
-import { durasi, rentang, sisaHari, syaratPeriode, tanggalAngka, tanggalPanjang } from '../format';
+import { durasi, rentang, syaratPeriode } from '../format';
+import { jadwalMagang, SURAT, RIWAYAT } from './surat';
 import './mahasiswa.css';
+import './surat.css';
 
-// Surat sudah dibuat Admin Prodi; mahasiswa cukup mengunduh berkas PDF-nya.
-const unduhSurat = (path, nama) => unduhBerkas(path, nama).catch((e) => beritahu({ jenis: 'galat', judul: 'Surat tidak dapat diunduh', teks: e.message }));
+const dasar = '/mahasiswa/rekomendasi';
 
-
-// Empat langkah seperti desain. Persetujuan admin langsung menerbitkan surat, jadi langkah 2, 3, dan 4 selesai bersamaan.
-const LANGKAH = [
-  { judul: 'Pengajuan dikirim', kunci: 'diajukan' },
-  { judul: 'Divalidasi Admin Prodi', kunci: 'disetujui' },
-  { judul: 'Ditandatangani Admin Prodi', kunci: 'disetujui' },
-  { judul: 'Surat rekomendasi (PDF) terbit', kunci: 'diterbitkan' },
-];
-const SUDAH = { draft: 0, diajukan: 1, disetujui: 3, diterbitkan: 4, ditolak: 1 };
-const tanggalStatus = (p, status) => p.riwayat.find((r) => r.status === status)?.pada;
-
-function StatusPengajuan({ p, tombol = false }) {
+function DataMahasiswa({ me, periode }) {
+  const data = [
+    ['Nama', me.nama], ['NPM', me.npm], ['Fakultas', 'Ilmu Komputer dan Teknologi Informasi'],
+    ['Program studi', 'Sistem Informasi'], ['Tahun akademik', periode?.tahun_akademik ?? 'Belum tersedia'],
+    ['Semester', me.semester], ['Telepon / WhatsApp', me.no_telepon], ['Alamat', me.alamat || 'Belum diisi'],
+  ];
   return (
-    <section className="kartu">
-      <div className="kartu-kepala">
-        <h2>Status Pengajuan</h2>
-        <Badge nilai={p?.status ?? 'draft'} label={p ? undefined : 'Belum diajukan'} />
-      </div>
-      <Timeline langkah={LANGKAH} sudah={SUDAH[p?.status ?? 'draft']} riwayat={p?.riwayat} ditolak={p?.status === 'ditolak'} alasan={p?.alasan_penolakan} />
-      {tombol && (p?.surat
-        ? <button type="button" className="btn isi" style={{ marginTop: 16, width: '100%' }} onClick={() => unduhSurat(`/mahasiswa/rekomendasi/${p.id}/surat`, `Surat Rekomendasi ${p.surat?.nomor_surat?.replaceAll('/', '-') ?? p.id}.pdf`)}>Unduh Surat Rekomendasi (PDF)</button>
-        : <button className="btn isi" style={{ marginTop: 16, width: '100%' }} disabled>{!p || p.status === 'draft' ? 'Belum ada pengajuan' : p.status === 'ditolak' ? 'Pengajuan ditolak' : 'Menunggu validasi'}</button>)}
+    <section>
+      <h2>Data mahasiswa</h2>
+      <p>Data terisi otomatis. Jika ada yang keliru, <Link to="/profil">perbarui profil</Link>.</p>
+      <dl className="surat-data">
+        {data.map(([label, isi]) => <div key={label}><dt>{label}</dt><dd>{isi}</dd></div>)}
+      </dl>
     </section>
   );
 }
 
-// Pil periode hanya tampil di halaman pengajuan; di riwayat dan detail cuma menambah gangguan.
-function Kepala({ judul, sub, denganPeriode = false }) {
-  const { periode, infoPeriode } = useOutletContext();
-  const j = periode?.jadwal?.find((x) => x.jenis === 'pengajuan');
+function Kelayakan({ sumber }) {
+  const { data, memuat, error, muat } = sumber;
+  return (
+    <section>
+      <h2 id="kelayakan-surat" tabIndex={-1}>Kelayakan berdasarkan profil</h2>
+      {memuat ? <p role="status">Memeriksa kelayakan…</p> : error || !data?.length ? (
+        <div className="surat-kendala" role="alert">
+          Syarat belum bisa diperiksa.
+          <button className="btn garis" type="button" onClick={muat}>Coba lagi</button>
+        </div>
+      ) : (
+        <ul className="surat-syarat">
+          {data.map(({ label, ok }) => (
+            <li key={label}><span>{label}</span>
+              <strong className={ok ? 'memenuhi' : 'kurang'}>
+                <span aria-hidden="true">{ok ? '✓' : '!'} </span>{ok ? 'Memenuhi' : 'Belum memenuhi'}
+              </strong>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p>Hasil ini sebagai panduan. Admin Prodi yang menentukan kelayakan akhir.</p>
+      <a className="surat-pintasan" href="#isian-surat">Kembali ke pengajuan</a>
+    </section>
+  );
+}
+
+function Formulir({ form, ubah, me, periode, kategori, sumber, syaratSiap, hambatan }) {
+  const ipk = syaratSiap && Number(periode.min_ipk).toFixed(2).replace('.', ',');
   return (
     <>
-      <header className="halaman-kepala masuk">
-        <div>
-          <h1 className="judul">{judul}</h1>
-          <p className="sub">{sub}</p>
+      <section>
+        <h2 id="syarat-awal" tabIndex={-1}>Konfirmasi kelayakan awal</h2>
+        {syaratSiap && <p>{syaratPeriode(periode)}</p>}
+        <div className="grid-form">
+          <label className="penuh">Apakah Anda sedang atau pernah cuti akademik? *
+            <select name="cuti" required value={form.cuti} onChange={ubah}>
+              <option value="">Pilih jawaban</option>
+              <option value="tidak">Tidak, saya aktif dan tidak pernah cuti</option>
+              <option value="ya">Ya, saya sedang atau pernah cuti</option>
+            </select>
+          </label>
+          <label>IPK terakhir *
+            <input name="ipk" type="number" inputMode="decimal" step="0.01" min="0" max="4" required placeholder="Misalnya 3,50" value={form.ipk} onChange={ubah} />
+          </label>
+          <label>IPK memenuhi batas{ipk && ` ${ipk}`}? *
+            <select name="layak" required disabled={!ipk} value={form.layak} onChange={ubah}>
+              <option value="">{ipk ? 'Pilih jawaban' : 'Menunggu syarat periode'}</option>
+              <option value="ya">Ya, memenuhi</option>
+              <option value="tidak">Tidak memenuhi</option>
+            </select>
+          </label>
         </div>
-        {denganPeriode && (
-          <div className={`pil-periode${infoPeriode.pesan || j?.status === 'dibuka' ? '' : ' tutup'}`}>
-            <strong>Periode Pengajuan</strong>
-            {infoPeriode.pesan || (!j ? 'Belum diumumkan' : j.status === 'dibuka' ? `${rentang(j.buka, j.tutup)} · ${sisaHari(j.tutup)} hari lagi` : j.status === 'akan_dibuka' ? `Dibuka ${tanggalPanjang(j.buka)}` : 'Periode pengajuan sudah ditutup')}
-            {infoPeriode.gagal && (
-              <button type="button" className="aksi-kecil" onClick={infoPeriode.muat} disabled={infoPeriode.memuat}>Coba lagi</button>
-            )}
-          </div>
-        )}
-      </header>
-      <Tabs items={[['/surat-rekomendasi', 'Ajukan Baru', true], ['/surat-rekomendasi/riwayat', 'Riwayat Pengajuan']]} />
+        {hambatan.length > 0 && <div className="surat-blokir" role="status">{hambatan.map((teks) => <p key={teks}>{teks}</p>)}</div>}
+        <p>IPK pada profil akan diperbarui saat draf disimpan.{me.ipk != null && me.status_verifikasi === 'terverifikasi' && ' Perubahan IPK perlu diverifikasi ulang.'}</p>
+      </section>
+      <section>
+        <h2>Perusahaan tujuan</h2>
+        <div className="grid-form">
+          <label>Nama perusahaan *
+            <input name="nama_perusahaan" required pattern=".*\S.*" maxLength={150} value={form.nama_perusahaan} onChange={ubah} />
+          </label>
+          <label>Kepada / jabatan *
+            <input name="kepada" required pattern=".*\S.*" maxLength={100} value={form.kepada} onChange={ubah} />
+          </label>
+          <label className="penuh">Jenis perusahaan *
+            <select name="id_kategori" required disabled={!kategori.length} value={form.id_kategori} onChange={ubah}>
+              <option value="">{kategori.length ? 'Pilih jenis perusahaan' : 'Pilihan belum tersedia'}</option>
+              {kategori.map((k) => <option key={k.id} value={k.id}>{k.nama_kategori}</option>)}
+            </select>
+          </label>
+          {sumber.memuat ? <p className="penuh" role="status">Memuat jenis perusahaan…</p> : !kategori.length ? (
+            <div className="penuh surat-kendala" role="alert">
+              {sumber.error ? 'Jenis perusahaan gagal dimuat.' : 'Belum ada jenis perusahaan yang tersedia.'}
+              <button type="button" className="btn garis" onClick={sumber.muat}>Coba lagi</button>
+            </div>
+          ) : form.id_kategori && !kategori.some((k) => String(k.id) === String(form.id_kategori)) && (
+            <p role="alert" className="penuh">Jenis sebelumnya tidak tersedia. Pilih jenis perusahaan lain.</p>
+          )}
+          <label className="penuh">Alamat perusahaan *
+            <textarea name="alamat_perusahaan" rows={2} required maxLength={500} value={form.alamat_perusahaan} onChange={ubah} />
+          </label>
+        </div>
+      </section>
+      <section>
+        <h2>Rencana magang</h2>
+        <div className="grid-form">
+          <label>Tanggal mulai *
+            <input type="date" name="tgl_mulai" required value={form.tgl_mulai} onChange={ubah} />
+          </label>
+          <label>Tanggal selesai *
+            <input type="date" name="tgl_selesai" required min={form.tgl_mulai} value={form.tgl_selesai} onChange={ubah} />
+          </label>
+        </div>
+        <p>Estimasi durasi <output>{durasi(form.tgl_mulai, form.tgl_selesai)}</output></p>
+      </section>
     </>
   );
 }
 
-const formAwal = { nama_perusahaan: '', kepada: '', alamat_perusahaan: '', id_kategori: '', tgl_mulai: '', tgl_selesai: '', ipk: '' };
+function Lampiran({ draft, sibuk, unggah, hapus }) {
+  const syarat = draft.dokumen_syarat ?? [];
+  const wajib = syarat.filter((x) => x.wajib);
+  return (
+    <section>
+      <h2>Dokumen pendukung</h2>
+      <p>{wajib.length ? 'Lengkapi semua dokumen bertanda wajib sebelum mengirim permohonan.' : 'Tidak ada dokumen wajib. Anda dapat langsung mengirim permohonan.'}</p>
+      {syarat.map((x) => (
+        <div className="surat-lampiran" key={x.jenis}>
+          <h3 id={`lampiran-${x.jenis}`} tabIndex={-1}>{x.label} {x.wajib && <span>Wajib</span>}</h3>
+          <Upload label={x.label} berkas={x.berkas} nonaktif={sibuk}
+            tautan={`${dasar}/${draft.id}/dokumen/${x.jenis}`}
+            onPilih={(file) => unggah(x.jenis, file)} onHapus={() => hapus(x)} />
+        </div>
+      ))}
+      <p>Admin Prodi akan memeriksa IPK dan nilai Anda berdasarkan dokumen dan data akademik resmi.</p>
+    </section>
+  );
+}
 
 export function AjukanRekomendasi() {
   const [params] = useSearchParams();
   const id = params.get('draft');
-  const valid = /^[1-9]\d*$/.test(id);
-  const { data, memuat, error, muat } = useApi(valid ? `/mahasiswa/rekomendasi/${id}` : null);
+  const valid = /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id));
+  const { data, memuat, error, muat } = useApi(valid ? `${dasar}/${id}` : null);
 
   if (memuat) return <Muat />;
   if (id !== null && (!valid || error || data?.status !== 'draft' || String(data.id) !== id)) {
@@ -87,7 +166,7 @@ export function AjukanRekomendasi() {
         <p role="alert">{error?.message ?? 'Draf tidak tersedia atau sudah dikirim. Pilih pengajuan dari riwayat.'}</p>
         <div className="baris-aksi">
           {error && <button className="btn garis" onClick={muat}>Coba lagi</button>}
-          <Link className="btn isi" to="/surat-rekomendasi/riwayat">Pilih dari riwayat</Link>
+          <Link className="btn isi" to={RIWAYAT}>Pilih dari riwayat</Link>
         </div>
       </div>
     );
@@ -98,270 +177,194 @@ export function AjukanRekomendasi() {
 function FormRekomendasi({ awal }) {
   const { me, muatMe, periode, infoPeriode } = useOutletContext();
   const navigate = useNavigate();
-  const { data: daftar, muat: muatDaftar } = useApi('/mahasiswa/rekomendasi');
-  const { data: kelayakan, muat: muatKelayakan } = useApi('/mahasiswa/kelayakan');
-  const [tahap, setTahap] = useState(0);
+  const daftar = useApi(dasar);
+  const kelayakan = useApi('/mahasiswa/kelayakan');
   const [draft, setDraft] = useState(awal);
   const [form, setForm] = useState(() => ({
-    ...Object.fromEntries(Object.keys(formAwal).map((k) => [k, awal?.[k] ?? formAwal[k]])),
-    ipk: String(awal?.ipk ?? me.ipk ?? ''),
+    cuti: '', layak: '', ipk: String(awal?.ipk ?? me.ipk ?? ''),
+    nama_perusahaan: awal?.nama_perusahaan ?? '', kepada: awal?.kepada ?? '',
+    id_kategori: awal?.id_kategori ?? '', alamat_perusahaan: awal?.alamat_perusahaan ?? '',
+    tgl_mulai: awal?.tgl_mulai ?? '', tgl_selesai: awal?.tgl_selesai ?? '',
   }));
-  const [konfirmasiCuti, setKonfirmasiCuti] = useState('');
-  const [konfirmasiIpk, setKonfirmasiIpk] = useState('');
-  const [galat, setGalat] = useState(null);
-  const [sibuk, setSibuk] = useState(false);
-  const [berhasil, setBerhasil] = useState(false);
-  const bukaPengajuan = !infoPeriode.pesan && periode?.jadwal?.find((x) => x.jenis === 'pengajuan')?.status === 'dibuka';
-  const minIpk = Number(periode?.min_ipk ?? 3);
-  const batasIpk = !infoPeriode.pesan && periode?.tersedia && periode.min_ipk != null ? minIpk.toFixed(2).replace('.', ',') : '';
+  const [tahap, setTahap] = useState(0);
+  const [proses, setProses] = useState('');
+  const [galat, setGalat] = useState('');
+  const [konfirmasi, setKonfirmasi] = useState(null);
+  const berjalan = useRef(false);
+  const judul = useRef(null);
+  const sibuk = Boolean(proses);
+  const jadwal = jadwalMagang(infoPeriode);
+  const batas = daftar.data?.batas_periode;
+  const kategori = daftar.error || daftar.memuat ? [] : daftar.data?.kategori ?? [];
+  const kurang = draft?.dokumen_syarat?.filter((x) => x.wajib && !x.berkas) ?? [];
+  const belumMemenuhi = kelayakan.data?.filter((x) => !x.ok).length;
+  const alasan = [];
+  if (!jadwal.buka) alasan.push(jadwal.pesan);
+  if (!kategori.length) alasan.push(daftar.memuat ? 'Menunggu jenis perusahaan.' : 'Muat ulang jenis perusahaan untuk melanjutkan.');
+  if (batas?.ditolak) alasan.push(batas.pesan);
+  const hambatan = [];
+  if (me.status_cuti || form.cuti === 'ya') hambatan.push('Pengajuan tidak tersedia bagi mahasiswa yang sedang atau pernah cuti akademik.');
+  if (jadwal.surat && (form.layak === 'tidak' || (form.ipk !== '' && Number(form.ipk) < Number(periode.min_ipk)))) {
+    hambatan.push(`IPK minimal untuk pengajuan ini adalah ${Number(periode.min_ipk).toFixed(2).replace('.', ',')}.`);
+  }
+  if (hambatan.length) alasan.push('Periksa kembali jawaban tentang cuti dan IPK.');
+  if (tahap === 1 && kurang.length) alasan.push(`Belum diunggah — ${kurang.map((x) => x.label).join(', ')}.`);
 
-  const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-
-  async function simpan() {
-    const body = {
-      ...form,
-      konfirmasi_tidak_cuti: konfirmasiCuti === 'tidak',
-      konfirmasi_ipk_layak: konfirmasiIpk === 'ya',
-    };
-    const p = await api(draft ? `/mahasiswa/rekomendasi/${draft.id}` : '/mahasiswa/rekomendasi', { method: draft ? 'PUT' : 'POST', body });
-    setDraft(p);
-    await Promise.all([muatMe?.(), muatKelayakan?.(), muatDaftar?.()]);
-    return p;
+  function ubah(e) {
+    const { name, value } = e.target;
+    e.target.setCustomValidity(value && !value.trim() ? 'Kolom ini tidak boleh hanya berisi spasi.' : '');
+    setForm({ ...form, [name]: value });
+    setGalat('');
   }
 
-  async function aksi(fn) {
-    setGalat(null);
-    setSibuk(true);
+  function pindah(tujuan) {
+    setGalat('');
+    setTahap(tujuan);
+    requestAnimationFrame(() => {
+      judul.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+  }
+
+  async function jalankan(aksi, tugas) {
+    if (berjalan.current) return;
+    berjalan.current = true;
+    setProses(aksi);
+    setGalat('');
     try {
-      await fn();
+      await tugas();
     } catch (e) {
-      setGalat(e.message);
+      const pesan = e instanceof TypeError ? 'Koneksi terputus. Periksa jaringan dan coba lagi.' : e.message;
+      if (aksi === 'unggah') throw new Error(pesan);
+      setGalat(pesan);
     } finally {
-      setSibuk(false);
+      berjalan.current = false;
+      setProses('');
     }
   }
 
-  const syarat = draft?.dokumen_syarat ?? [];
-  const lengkap = syarat.filter((x) => x.wajib).every((x) => x.berkas);
-  const unggah = (jenis) => async (file) => setDraft(await api(`/mahasiswa/rekomendasi/${draft.id}/dokumen/${jenis}`, { method: 'POST', berkas: file }));
-  const hapus = (jenis) => async () => setDraft(await api(`/mahasiswa/rekomendasi/${draft.id}/dokumen/${jenis}`, { method: 'DELETE' }));
-  const batasPeriode = daftar?.batas_periode;
-  const cutiTerblokir = Boolean(me.status_cuti) || konfirmasiCuti === 'ya';
-  const ipkTerisi = form.ipk !== '' && form.ipk !== null && !Number.isNaN(Number(form.ipk));
-  const ipkTerblokir = (ipkTerisi && Number(form.ipk) < minIpk) || konfirmasiIpk === 'tidak';
-  const blokirPengajuan = !bukaPengajuan || Boolean(batasPeriode?.ditolak) || cutiTerblokir || ipkTerblokir;
+  function simpan(e) {
+    e.preventDefault();
+    if (alasan.length) return;
+    const drafSaja = e.nativeEvent.submitter?.value === 'simpan';
+    jalankan(drafSaja ? 'simpan' : 'lanjut', async () => {
+      const { cuti, layak, ...data } = form;
+      const body = { ...data, konfirmasi_tidak_cuti: cuti === 'tidak', konfirmasi_ipk_layak: layak === 'ya' };
+      const hasil = await api(draft ? `${dasar}/${draft.id}` : dasar, { method: draft ? 'PUT' : 'POST', body });
+      setDraft(hasil);
+      muatMe();
+      if (drafSaja) {
+        beritahu({ judul: 'Draf tersimpan', teks: `Lanjutkan permohonan untuk ${hasil.nama_perusahaan} dari riwayat.` });
+        navigate(RIWAYAT);
+      } else {
+        kelayakan.muat();
+        pindah(1);
+      }
+    });
+  }
+
+  function unggah(jenis, berkas) {
+    return jalankan('unggah', async () => {
+      setDraft(await api(`${dasar}/${draft.id}/dokumen/${jenis}`, { method: 'POST', berkas }));
+    });
+  }
+
+  function hapus() {
+    jalankan('hapus', async () => {
+      setDraft(await api(`${dasar}/${draft.id}/dokumen/${konfirmasi.jenis}`, { method: 'DELETE' }));
+      setKonfirmasi(null);
+      requestAnimationFrame(() => document.getElementById(`lampiran-${konfirmasi.jenis}`)?.focus());
+      beritahu({ judul: 'Lampiran dihapus', teks: konfirmasi.berkas.nama });
+    });
+  }
+
+  function kirim() {
+    if (alasan.length || tahap !== 1 || konfirmasi) return;
+    jalankan('kirim', async () => {
+      setDraft(await api(`${dasar}/${draft.id}/kirim`, { method: 'POST' }));
+      muatMe();
+      pindah(2);
+    });
+  }
+
+  if (tahap === 2) return (
+    <Berhasil judul="Permohonan surat terkirim" tujuan={`${RIWAYAT}/${draft.id}`}>
+      {draft.nomor} · {draft.nama_perusahaan}. Admin Prodi akan memeriksa permohonan Anda.
+    </Berhasil>
+  );
+
+  const petunjuk = (
+    <>
+      {alasan.length > 0 && <div className="surat-blokir" role="status">{alasan.map((teks) => <p key={teks}>{teks}</p>)}</div>}
+      {hambatan.length > 0 && tahap === 0 && <p><a href="#syarat-awal">Kembali ke konfirmasi kelayakan</a></p>}
+      {galat && !konfirmasi && <p className="pesan galat" role="alert">{galat}</p>}
+    </>
+  );
 
   return (
-    <div className="halaman">
-      <Kepala denganPeriode judul="Ajukan Surat Rekomendasi Magang" sub={tahap === 0 ? 'Data akademik terisi otomatis dari data diri Anda. Lengkapi data perusahaan tujuan.' : 'Unggah dokumen pendukung (opsional, boleh dilewati), lalu ajukan pengajuan untuk mendapatkan surat rekomendasi dari Program Studi.'} />
-      {!infoPeriode.pesan && !bukaPengajuan && <p className="banner-peringatan" role="status"><strong>Pengajuan sedang tidak dibuka</strong>Anda dapat mengajukan lagi saat periode pengajuan dibuka.</p>}
-      {batasPeriode?.ditolak && <p className="banner-galat" role="status"><strong>Batas periode pengajuan tercapai</strong>{batasPeriode.pesan}</p>}
-      {cutiTerblokir && <p className="banner-galat" role="status"><strong>Tidak memenuhi syarat pengajuan</strong>Mahasiswa yang sedang atau pernah cuti akademik tidak dapat mengajukan magang.</p>}
-      {batasIpk && ipkTerblokir && <p className="banner-galat" role="status"><strong>IPK tidak memenuhi syarat</strong>IPK minimal untuk mengajukan magang pada periode ini adalah {batasIpk}.</p>}
-      <Steps langkah={['Formulir Pengajuan', 'Unggah Dokumen']} aktif={tahap} />
-
-      <div className="dua-kolom">
+    <div className="halaman surat">
+      <header>
+        <h1 className="judul" ref={judul} tabIndex={-1}>{draft?.alasan_penolakan ? 'Perbaiki permohonan surat' : 'Ajukan surat rekomendasi magang'}</h1>
+        <div className="surat-periode" role="status">
+          <span>{jadwal.buka ? `Periode pengajuan · ${rentang(jadwal.surat.buka, jadwal.surat.tutup)}` : jadwal.pesan}</span>
+          {jadwal.gagal && <button className="btn garis" type="button" onClick={infoPeriode.muat}>Coba lagi</button>}
+        </div>
+      </header>
+      <Tabs items={[[SURAT, 'Ajukan surat', true], [RIWAYAT, 'Riwayat pengajuan']]} />
+      {draft?.alasan_penolakan && (
+        <div className="banner-peringatan" role="status"><strong>Catatan perbaikan dari Admin Prodi</strong>{draft.alasan_penolakan}</div>
+      )}
+      <Steps langkah={['Data pengajuan', 'Dokumen dan kirim']} aktif={tahap} />
+      <div className="surat-ruang" id="isian-surat" tabIndex={-1}>
         {tahap === 0 ? (
-          <form className="kartu" onSubmit={(e) => { e.preventDefault(); if (!blokirPengajuan && !sibuk) aksi(async () => { await simpan(); setTahap(1); }); }}>
-            <h3 className="seksi">Konfirmasi Kelayakan Awal</h3>
-            {!infoPeriode.pesan && <p className="sub">{syaratPeriode(periode)}</p>}
-            <div className="grid-form">
-              <label>Apakah Anda sedang atau pernah cuti akademik? *
-                <select required value={konfirmasiCuti} onChange={(e) => setKonfirmasiCuti(e.target.value)}>
-                  <option value="">Pilih jawaban</option>
-                  <option value="tidak">Tidak, saya aktif dan tidak pernah cuti akademik</option>
-                  <option value="ya">Ya, saya sedang / pernah cuti akademik</option>
-                </select>
-              </label>
-              <label>Apakah IPK Anda memenuhi syarat minimal{batasIpk && ` (${batasIpk})`}? *
-                <select required disabled={!batasIpk} value={konfirmasiIpk} onChange={(e) => setKonfirmasiIpk(e.target.value)}>
-                  <option value="">{batasIpk ? 'Pilih jawaban' : 'Menunggu syarat periode'}</option>
-                  {batasIpk && <option value="ya">Ya, IPK saya memenuhi syarat (≥ {batasIpk})</option>}
-                  {batasIpk && <option value="tidak">Tidak, IPK saya di bawah {batasIpk} / bermasalah</option>}
-                </select>
-              </label>
-            </div>
-
-            <h3 className="seksi">A. Data Mahasiswa</h3>
-            <div className="grid-form">
-              <label>NPM<input readOnly value={me.npm} /></label>
-              <label>Nama<input readOnly value={me.nama} /></label>
-              <label>Fakultas<input readOnly value="Ilmu Komputer dan Teknologi Informasi" /></label>
-              <label>Jurusan/Program<input readOnly value="Sistem Informasi" /></label>
-              <label>Tahun Akademik<input readOnly value={periode?.tahun_akademik ?? ''} /></label>
-              <label>Semester<input readOnly value={me.semester} /></label>
-              <label>No. Telepon/WA<input readOnly value={me.no_telepon} /></label>
-              <label>IPK Terakhir *<input type="number" step="0.01" min="0" max="4" required placeholder="Contoh: 3.50" value={form.ipk} onChange={ubah('ipk')} /></label>
-              <label className="penuh">Alamat<input readOnly value={me.alamat ?? ''} /></label>
-            </div>
-            <p className="catatan-kecil">Data ini diambil dari <Link to="/profil">Profil</Link>. Ubah di sana bila ada yang keliru.</p>
-
-            <h3 className="seksi">B. Perusahaan Tujuan</h3>
-            <div className="grid-form">
-              <label>Nama perusahaan *<input required maxLength={150} value={form.nama_perusahaan} onChange={ubah('nama_perusahaan')} /></label>
-              <label>Kepada / Jabatan *<input required maxLength={100} value={form.kepada} onChange={ubah('kepada')} /></label>
-              {/* Hanya jenis yang diizinkan (Swasta tidak) yang dikirim server ke dropdown ini. */}
-              <label>Jenis perusahaan *
-                <select required value={form.id_kategori} onChange={ubah('id_kategori')}>
-                  <option value="">Pilih jenis perusahaan</option>
-                  {daftar?.kategori.map((k) => <option key={k.id} value={k.id}>{k.nama_kategori}</option>)}
-                </select>
-              </label>
-              <label>Alamat perusahaan *<input required maxLength={500} value={form.alamat_perusahaan} onChange={ubah('alamat_perusahaan')} /></label>
-            </div>
-
-            <h3 className="seksi">C. Rencana Magang</h3>
-            <div className="grid-form tiga">
-              <label>Tanggal Mulai *<input type="date" required value={form.tgl_mulai} onChange={ubah('tgl_mulai')} /></label>
-              <label>Tanggal Selesai *<input type="date" required min={form.tgl_mulai} value={form.tgl_selesai} onChange={ubah('tgl_selesai')} /></label>
-              <label>Estimasi Durasi<input readOnly value={durasi(form.tgl_mulai, form.tgl_selesai)} /></label>
-            </div>
-
-            {galat && <p className="pesan galat" role="alert" style={{ marginTop: 16 }}>{galat}</p>}
-            <div className="baris-aksi">
-              <button type="button" className="btn garis" disabled={sibuk || blokirPengajuan} onClick={(e) => { const f = e.target.form; if (f.reportValidity()) aksi(async () => { await simpan(); navigate('/surat-rekomendasi/riwayat'); }); }}>Simpan Draft</button>
-              <button type="submit" className="btn isi" disabled={sibuk || blokirPengajuan}>Lanjut ke Tahap 2</button>
+          <form onSubmit={simpan} className="surat-form">
+            <p className="surat-petunjuk">
+              Untuk menyimpan draf atau melanjutkan, lengkapi semua kolom bertanda * termasuk kedua tanggal magang.
+              <a className="surat-pintasan" href="#kelayakan-surat">
+                {belumMemenuhi ? `Periksa ${belumMemenuhi} syarat yang belum terpenuhi` : 'Lihat kelayakan profil'}
+              </a>
+            </p>
+            <fieldset disabled={sibuk}>
+              <Formulir form={form} ubah={ubah} me={me} periode={periode} kategori={kategori} sumber={daftar} syaratSiap={Boolean(jadwal.surat)} hambatan={hambatan} />
+            </fieldset>
+            {petunjuk}
+            <div className="surat-aksi">
+              <button className="btn garis" type="submit" value="simpan" disabled={sibuk || !!alasan.length}>{proses === 'simpan' ? 'Menyimpan…' : 'Simpan draf'}</button>
+              <button className="btn isi" type="submit" value="lanjut" disabled={sibuk || !!alasan.length}>{proses === 'lanjut' ? 'Menyimpan…' : 'Lanjut ke dokumen'}</button>
             </div>
           </form>
         ) : (
-          <section className="kartu">
-            <h3 className="seksi">Unggah Dokumen Pendukung (Opsional)</h3>
-            <p className="banner-info" role="status"><strong>Bagian ini OPSIONAL dan bisa di-skip</strong>Mengunggah dokumen tidak wajib. Anda boleh melewatinya dan langsung menekan “Ajukan Pengajuan”.</p>
-            {syarat.length > 0 && (
-              <div className="syarat-dok">
-                {syarat.map((x) => (
-                  <div key={x.jenis}>
-                    <div className="judul-dok">{x.label}<span className={`pil${x.wajib ? ' wajib' : ''}`}>{x.wajib ? 'Wajib' : 'OPSIONAL · bisa di-skip'}</span></div>
-                    <Upload label={x.label} nonaktif={sibuk} berkas={x.berkas} tautan={`/mahasiswa/rekomendasi/${draft.id}/dokumen/${x.jenis}`} onPilih={unggah(x.jenis)} onHapus={hapus(x.jenis)} />
-                  </div>
-                ))}
-              </div>
-            )}
-            <p className="banner-info" style={{ marginTop: 16 }}>Catatan: IPK dan nilai akademik yang diinput akan diperiksa secara manual oleh Admin Prodi berdasarkan dokumen dan data akademik resmi. Unggahan dokumen di atas bersifat opsional, jadi Anda bisa langsung mengajukan tanpa mengunggahnya.</p>
-            {galat && <p className="pesan galat" role="alert" style={{ marginTop: 16 }}>{galat}</p>}
-            <div className="baris-aksi">
-              <button type="button" className="btn garis" onClick={() => setTahap(0)}>Kembali</button>
-              <button type="button" className="btn kuning" disabled={!lengkap || sibuk || blokirPengajuan} onClick={() => aksi(async () => { setDraft(await api(`/mahasiswa/rekomendasi/${draft.id}/kirim`, { method: 'POST' })); await Promise.all([muatMe?.(), muatDaftar?.()]); setBerhasil(true); })}>Ajukan Pengajuan</button>
+          <div className="surat-form">
+            <div className="surat-petunjuk">
+              <strong>{draft.nama_perusahaan}</strong>
+              <p>{draft.nomor} · Draf tersimpan</p>
+              <p>{draft.kepada} · {rentang(draft.tgl_mulai, draft.tgl_selesai)}</p>
             </div>
-          </section>
+            <Lampiran draft={draft} sibuk={sibuk} unggah={unggah} hapus={(x) => { setGalat(''); setKonfirmasi(x); }} />
+            {petunjuk}
+            <div className="surat-aksi">
+              <button className="btn garis" type="button" disabled={sibuk} onClick={() => pindah(0)}>Kembali</button>
+              <button className="btn isi" type="button" disabled={sibuk || !!alasan.length} onClick={kirim}>{proses === 'kirim' ? 'Mengirim…' : 'Kirim permohonan surat'}</button>
+            </div>
+          </div>
         )}
-
-        <div className="kolom-samping">
-          <section className="kartu">
-            <h2>Cek Kelayakan</h2>
-            <ul className="cek">
-              {kelayakan?.map((k) => <li key={k.label} className={k.ok ? 'ok' : 'tidak'}><span aria-hidden="true">{k.ok ? '✓' : '!'}</span>{k.label}</li>)}
-            </ul>
-            <p className="catatan-kecil">Hanya petunjuk. Keputusan akhir ada pada Admin Prodi.</p>
-          </section>
-          <StatusPengajuan p={draft} tombol />
-        </div>
+        <aside className="surat-panduan">
+          <Kelayakan sumber={kelayakan} />
+          <DataMahasiswa me={me} periode={periode} />
+          {draft && <Link className="btn garis" to={`${RIWAYAT}/${draft.id}`}>Lihat detail draf</Link>}
+        </aside>
       </div>
-
-      {berhasil && (
-        <Berhasil judul="Pengajuan Berhasil Dikirim" aksi={[{ to: '/dashboard', label: 'Ke Dashboard' }, { to: `/surat-rekomendasi/riwayat/${draft.id}`, label: 'Lihat Status', utama: true }]} />
+      {konfirmasi && (
+        <Dialog judul="Hapus lampiran?" onTutup={() => { setKonfirmasi(null); setGalat(''); }} sibuk={sibuk}>
+          <p className="isi">{konfirmasi.label} · {konfirmasi.berkas.nama}</p>
+          <p className="isi">Berkas ini akan dihapus dari draf. Jika masih diperlukan, Anda harus mengunggahnya lagi.</p>
+          {galat && <p className="pesan galat" role="alert">Lampiran belum dihapus. {galat}</p>}
+          <div className="dialog-aksi">
+            <button type="button" className="btn garis" disabled={sibuk} onClick={() => { setKonfirmasi(null); setGalat(''); }}>Batal</button>
+            <button type="button" className="btn garis bahaya" disabled={sibuk} onClick={hapus}>{sibuk ? 'Menghapus…' : 'Hapus lampiran'}</button>
+          </div>
+        </Dialog>
       )}
-    </div>
-  );
-}
-
-export function RiwayatRekomendasi() {
-  const { data, error } = useApi('/mahasiswa/rekomendasi');
-  return (
-    <div className="halaman">
-      <Kepala judul="Status Pengajuan Surat Rekomendasi" sub="Pantau proses pengajuan kamu secara langsung." />
-      <section className="kartu masuk">
-        <h2>Pengajuan Surat Rekomendasi</h2>
-        {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.pengajuan.length === 0 ? (
-          <p className="kosong">Belum ada pengajuan. <Link to="/surat-rekomendasi">Ajukan surat rekomendasi</Link></p>
-        ) : (
-          <Tabel>
-            <table>
-              <thead><tr><th>No</th><th>Perusahaan</th><th>Tanggal</th><th>Status</th><th>Terbit</th><th>Aksi</th></tr></thead>
-              <tbody>
-                {data.pengajuan.map((p) => {
-                  const terbit = tanggalStatus(p, 'diterbitkan');
-                  return (
-                    <tr key={p.id}>
-                      <td>{p.nomor}</td>
-                      <td>{p.nama_perusahaan}</td>
-                      <td>{tanggalAngka(tanggalStatus(p, 'diajukan') ?? p.dibuat_pada)}</td>
-                      <td><Badge nilai={p.status} label={p.status === 'draft' && p.alasan_penolakan ? 'Perlu Perbaikan' : undefined} /></td>
-                      <td>{terbit ? tanggalAngka(terbit) : '–'}</td>
-                      <td className="td-aksi">
-                        {p.status === 'draft'
-                          ? <Link className="btn kuning kecil" to={`/surat-rekomendasi?draft=${p.id}`}>{p.alasan_penolakan ? 'Perbaiki' : 'Lanjutkan'}</Link>
-                          : <Link className="btn garis kecil" to={`/surat-rekomendasi/riwayat/${p.id}`}>Lihat Detail</Link>}
-                        {p.surat && <button type="button" className="btn isi kecil" onClick={() => unduhSurat(`/mahasiswa/rekomendasi/${p.id}/surat`, `Surat Rekomendasi ${p.surat?.nomor_surat?.replaceAll('/', '-') ?? p.id}.pdf`)}>Unduh Surat</button>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </Tabel>
-        )}
-      </section>
-    </div>
-  );
-}
-
-export function DetailRekomendasi() {
-  const { id } = useParams();
-  const { data: p, error } = useApi(`/mahasiswa/rekomendasi/${id}`);
-  if (error) return <p className="sub" role="alert">{error.message}</p>;
-  if (!p) return <Muat />;
-  const terkirim = (p.dokumen_syarat ?? []).filter((x) => x?.berkas);
-
-  return (
-    <div className="halaman">
-      <Kepala judul="Status Pengajuan Surat Rekomendasi" sub="Pantau proses pengajuan kamu secara langsung." />
-      <Link to="/surat-rekomendasi/riwayat" className="kembali">← Kembali</Link>
-
-      {p.status === 'ditolak' && <p className="banner-galat" role="status"><strong>Pengajuan ditolak</strong>{p.alasan_penolakan ?? 'Hubungi Admin Prodi untuk keterangan lebih lanjut.'}</p>}
-      {p.status === 'draft' && (p.alasan_penolakan
-        ? <p className="banner-peringatan" role="status"><strong>Admin Prodi meminta perbaikan</strong>{p.alasan_penolakan}<br /><Link to={`/surat-rekomendasi?draft=${p.id}`} style={{ fontWeight: 600, textDecoration: 'underline' }}>Perbaiki dan kirim ulang</Link></p>
-        : <p className="banner-peringatan" role="status"><strong>Pengajuan belum dikirim</strong><Link to={`/surat-rekomendasi?draft=${p.id}`}>Lanjutkan pengajuan</Link></p>)}
-
-      <section className="kartu masuk">
-        <div className="kartu-kepala"><h2>Pengajuan Surat Rekomendasi</h2><Badge nilai={p.status} /></div>
-        <dl className="kv-grid">
-          <div className="kv"><dt>Perusahaan tujuan</dt><dd>{p.nama_perusahaan}</dd></div>
-          <div className="kv"><dt>Kepada</dt><dd>{p.kepada}</dd></div>
-          <div className="kv"><dt>Tanggal pengajuan</dt><dd>{tanggalAngka(tanggalStatus(p, 'diajukan') ?? p.dibuat_pada)}</dd></div>
-          <div className="kv"><dt>Nomor pengajuan</dt><dd>{p.nomor}</dd></div>
-        </dl>
-      </section>
-
-      <div className="dua-kolom">
-        <StatusPengajuan p={p} />
-        <div className="kolom-samping">
-          <section className="kartu">
-            <h2>{p.surat ? 'Surat Rekomendasi Terbit' : 'Surat Rekomendasi'}</h2>
-            {p.surat ? (
-              <>
-                <p className="isi">Nomor surat {p.surat.nomor_surat} · terbit {tanggalAngka(p.surat.diterbitkan_pada)}. Surat dapat diunduh kapan saja.</p>
-                <button type="button" className="btn isi" style={{ marginTop: 14 }} onClick={() => unduhSurat(`/mahasiswa/rekomendasi/${p.id}/surat`, `Surat Rekomendasi ${p.surat?.nomor_surat?.replaceAll('/', '-') ?? p.id}.pdf`)}>Unduh Surat Rekomendasi (PDF)</button>
-              </>
-            ) : (
-              <>
-                <p className="isi">Tombol unduh aktif setelah surat terbit.</p>
-                <button className="btn isi" style={{ marginTop: 14 }} disabled>Surat belum tersedia</button>
-              </>
-            )}
-          </section>
-          {Array.isArray(p.dokumen_syarat) && (
-            <section className="kartu">
-              <h2>Dokumen terkirim</h2>
-              {terkirim.length === 0 ? <p className="kosong">Belum ada dokumen.</p> : (
-                <ul className="daftar-dok">
-                  {terkirim.map((x) => <li key={x.jenis}><span>{x.label}</span><TautanBerkas className="aksi-kecil" path={`/mahasiswa/rekomendasi/${p.id}/dokumen/${x.jenis}`}>Lihat</TautanBerkas></li>)}
-                </ul>
-              )}
-            </section>
-          )}
-        </div>
-      </div>
     </div>
   );
 }
