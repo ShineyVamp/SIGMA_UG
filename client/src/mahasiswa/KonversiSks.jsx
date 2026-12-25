@@ -8,7 +8,8 @@ import { api, unduhBerkas, useApi } from '../api';
 import { beritahu } from '../components/Pemberitahuan.jsx';
 import Badge from '../components/Badge.jsx';
 import Berhasil from '../components/Berhasil.jsx';
-import Steps from '../components/Steps.jsx';
+import { Kendala } from './Penerimaan.jsx';
+export { default as AjukanKonversi } from './AjukanKonversi.jsx';
 import Tabs from '../components/Tabs.jsx';
 import Timeline from '../components/Timeline.jsx';
 import Upload from '../components/Upload.jsx';
@@ -36,7 +37,7 @@ function Kepala({ judul, sub }) {
         <h1 className="judul">{judul}</h1>
         <p className="sub">{sub}</p>
       </header>
-      <Tabs items={[['/konversi-sks', 'Ajukan Konversi', true], ['/konversi-sks/riwayat', 'Riwayat Pengajuan']]} />
+      <Tabs items={[['/konversi-sks', 'Pilihan Jalur', true], ['/konversi-sks/riwayat', 'Riwayat Pengajuan']]} />
     </>
   );
 }
@@ -59,103 +60,126 @@ function useProses() {
   return { galat, setGalat, sibuk, jalan };
 }
 
-// ---------- Ajukan Konversi (ringkasan) ----------
 export default function KonversiSks() {
   const { periode, infoPeriode } = useOutletContext();
-  const { data, error } = useApi('/mahasiswa/konversi');
-  const j = periode?.jadwal?.find((x) => x.jenis === 'konversi');
-  const dibuka = !infoPeriode.pesan && j?.status === 'dibuka';
+  const { data, error, muat, memuat } = useApi('/mahasiswa/konversi');
+  const jadwal = periode?.jadwal?.find((x) => x.jenis === 'konversi');
+  const dibuka = !infoPeriode.pesan && jadwal?.status === 'dibuka';
+  const sisa = dibuka ? sisaHari(jadwal.tutup) : 0;
+  const batas = infoPeriode.pesan || (!jadwal ? 'Belum diumumkan' : dibuka ? (sisa <= 0 ? 'Ditutup hari ini' : `${sisa} hari lagi`)
+    : jadwal.status === 'akan_dibuka' ? `Dibuka ${tanggalPanjang(jadwal.buka)}` : 'Periode ditutup');
 
-  if (error) return <p className="sub" role="alert">{error.message}</p>;
-  if (!data) return <Muat />;
-  const terakhir = data.konversi[0];
-  const mandiri = data.mandiri ?? [];
-  const mandiriTerakhir = mandiri.find((x) => x.status !== 'draft') ?? mandiri[0];
-  const perluDilengkapi = data.konversi.filter((k) => ['draft', 'ditolak'].includes(k.status));
-  const mandiriDraft = mandiri.filter((m) => m.status === 'draft');
-  const adaRiwayat = data.konversi.length > 0 || mandiri.length > 0;
+  if (memuat) return <Muat />;
+  if (error) return <Kendala judul="Penerimaan dan Konversi SKS" pesan={error.message} coba={muat} tujuan="/dashboard" label="Ke Dashboard" />;
+
+  const { konversi, mandiri, siap_diajukan: siap } = data;
+  const draf = [
+    ...konversi.filter((k) => ['draft', 'ditolak'].includes(k.status)).map((k) => ({ ...k, jalur: 'ajukan' })),
+    ...mandiri.filter((n) => n.status === 'draft').map((n) => ({ ...n, jalur: 'mandiri' })),
+  ];
+  const riwayat = konversi.length > 0 || mandiri.length > 0;
 
   return (
-    <div className="halaman">
-      <Kepala judul="Penerimaan dan Konversi SKS" sub="Laporkan surat penerimaan magang dari perusahaan untuk mengajukan konversi SKS atau mencatat magang mandiri." />
-
-      <section className="hitung-mundur masuk">
+    <div className="halaman sks">
+      <Kepala judul="Penerimaan dan Konversi SKS" sub="Gunakan surat rekomendasi yang sudah terbit untuk mengajukan konversi SKS atau mencatat magang mandiri." />
+      <section className="sks-jadwal sks-baris">
         <div>
-          <small>Deadline Pengajuan Konversi SKS</small>
-          <p className="angka">{infoPeriode.pesan || (!j ? 'Belum diumumkan' : dibuka ? `${sisaHari(j.tutup)} hari lagi` : j.status === 'akan_dibuka' ? `Dibuka ${tanggalPanjang(j.buka)}` : 'Periode ditutup')}</p>
-          {j && <small>Batas akhir: <strong>{tanggalPanjang(j.tutup)}</strong>. Unggah surat penerimaan perusahaan dan silabus sebelum deadline.</small>}
+          <h2>Batas pengajuan konversi SKS</h2>
+          <strong role="status">{batas}</strong>
         </div>
-        {j && <div className="gelombang"><strong>Gelombang {periode.gelombang}</strong>{rentang(j.buka, j.tutup)}</div>}
+        {jadwal && (
+          <div>
+            <p>Gelombang {periode.gelombang} · {rentang(jadwal.buka, jadwal.tutup)}</p>
+            <p>Unggah surat penerimaan dan silabus paling lambat {tanggalPanjang(jadwal.tutup)}.</p>
+          </div>
+        )}
+        {infoPeriode.gagal && <button className="btn garis kecil" onClick={infoPeriode.muat}>Muat ulang jadwal</button>}
       </section>
 
-      {data.siap_diajukan.length === 0 && perluDilengkapi.length === 0 && mandiriDraft.length === 0 && (
-        <p className="banner-info" role="status">
-          <strong>{adaRiwayat ? 'Tidak ada pengajuan baru' : 'Belum ada pengajuan'}</strong>
-          Penerimaan magang dan konversi SKS dilaporkan dari surat rekomendasi yang sudah terbit. <Link to="/surat-rekomendasi">Ajukan surat rekomendasi</Link> bila belum punya.
-        </p>
-      )}
-
-      <div className="dua-kolom">
-        <section className="kartu masuk">
-          <h2>Kelengkapan Dokumen</h2>
-          {perluDilengkapi.map((k) => (
-            <div key={`knv-${k.id}`} className="kartu-pilih">
-              <Link to={`/konversi-sks/ajukan/${k.id}`}>
-                <span><strong>{k.nama_perusahaan}</strong><small>{k.status === 'ditolak' ? 'Ditolak, perbaiki lalu ajukan ulang' : 'Draft konversi belum dikirim'} · Surat penerimaan {k.surat_penerimaan ? '✓' : '–'} · Silabus {k.silabus ? '✓' : '–'}</small></span>
-                <span className="btn kuning kecil">{k.status === 'ditolak' ? 'Perbaiki' : 'Lanjutkan'}</span>
-              </Link>
-            </div>
-          ))}
-          {mandiriDraft.map((m) => (
-            <div key={`pmn-${m.id}`} className="kartu-pilih">
-              <Link to={`/konversi-sks/mandiri/${m.id}`}>
-                <span><strong>{m.nama_perusahaan}</strong><small>Draft magang mandiri · Surat penerimaan {m.surat_penerimaan ? '✓' : '–'}</small></span>
-                <span className="btn kuning kecil">Lanjutkan</span>
-              </Link>
-            </div>
-          ))}
-          {data.siap_diajukan.length > 0 && (
-            <>
-              <p className="isi" style={{ marginTop: perluDilengkapi.length || mandiriDraft.length ? 18 : 0 }}>Surat rekomendasi yang sudah terbit. Pilih pengajuan konversi SKS atau lapor magang mandiri tanpa konversi:</p>
-              <div className="kartu-pilih">
-                {data.siap_diajukan.map((p) => (
-                  <div key={p.id} className="kartu-pilih-item">
-                    <span><strong>{p.nama_perusahaan}</strong><small>{p.nomor}</small></span>
-                    <div className="kartu-pilih-aksi">
-                      <Link className="btn kuning kecil" to={`/konversi-sks/ajukan?pengajuan=${p.id}`} aria-disabled={!dibuka} onClick={(e) => !dibuka && e.preventDefault()} style={dibuka ? undefined : { opacity: 0.55, cursor: 'not-allowed' }}>Ajukan Konversi</Link>
-                      <Link className="btn garis kecil" to={`/konversi-sks/mandiri?pengajuan=${p.id}`}>Tanpa Konversi</Link>
+      <div className="sks-ruang">
+        {riwayat && (
+          <section className="sks-panduan sks-ringkasan">
+            <h2>Status tiap jalur</h2>
+            <StatusJalur data={konversi[0]} />
+            <StatusJalur data={mandiri[0]} mandiri />
+            <Link className="sks-link" to="/konversi-sks/riwayat">Lihat seluruh riwayat</Link>
+          </section>
+        )}
+        <div className="sks-utama">
+          {draf.length > 0 && (
+            <section>
+              <h2>Lanjutkan pengajuan</h2>
+              <ul className="sks-daftar">
+                {draf.map((d) => (
+                  <li className="sks-baris" key={`${d.jalur}-${d.id}`}>
+                    <div>
+                      <p className="sks-keterangan">{d.jalur === 'mandiri' ? 'Magang mandiri' : 'Konversi SKS'} · {d.nomor ?? d.nomor_rekomendasi}</p>
+                      <h3>{d.nama_perusahaan}</h3>
+                      <p className="sks-keterangan">
+                        Surat penerimaan {d.surat_penerimaan ? 'tersimpan' : 'belum diunggah'}
+                        {d.jalur === 'ajukan' && ` · Silabus ${d.silabus ? 'tersimpan' : 'belum diunggah'}`}
+                      </p>
+                    </div>
+                    <div className="sks-aksi">
+                      {d.status === 'ditolak' ? <Link className="sks-link" to={`/konversi-sks/riwayat/${d.id}`}>Lihat alasan penolakan</Link> : <Badge nilai="draft" label="Draf" />}
+                      <Link className="btn garis kecil" to={`/konversi-sks/${d.jalur}/${d.id}`}>
+                        {d.status === 'ditolak' ? 'Perbaiki' : 'Lanjutkan'}<span className="sr"> {d.nama_perusahaan}</span>
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section>
+            <h2>Pilih jalur magang</h2>
+            {siap.length > 0 ? (
+              <>
+                <p className="sks-keterangan">Pilih satu jalur untuk setiap surat rekomendasi yang sudah terbit.</p>
+                {siap.map((p) => (
+                  <div key={p.id} className="sks-pilihan">
+                    <div><h3>{p.nama_perusahaan}</h3><p className="sks-keterangan">{p.nomor}</p></div>
+                    <div className="sks-jalur">
+                      <div>
+                        <h3>Konversi SKS</h3>
+                        <p>Ajukan pengakuan mata kuliah dengan surat penerimaan dan silabus.</p>
+                        {dibuka ? <Link className="btn isi" to={`/konversi-sks/ajukan?pengajuan=${p.id}`}>Ajukan Konversi</Link>
+                          : <span className="sks-keterangan">{infoPeriode.pesan || 'Tersedia saat periode konversi dibuka.'}</span>}
+                      </div>
+                      <div>
+                        <h3>Magang mandiri</h3>
+                        <p>Catat magang tanpa konversi SKS dengan surat penerimaan. Bisa diisi kapan saja.</p>
+                        <Link className="btn garis" to={`/konversi-sks/mandiri?pengajuan=${p.id}`}>Lapor tanpa konversi</Link>
+                      </div>
                     </div>
                   </div>
                 ))}
+              </>
+            ) : (
+              <div className="sks-kosong">
+                <p>{riwayat ? 'Belum ada surat rekomendasi lain yang bisa digunakan.' : 'Belum ada pengajuan. Mulailah dengan mengajukan surat rekomendasi.'}</p>
+                <Link className="sks-link" to="/surat-rekomendasi">Ajukan surat rekomendasi</Link>
               </div>
-              {!dibuka && <p className="catatan-kecil">Pengajuan konversi hanya bisa dimulai saat periode konversi dibuka. Laporan tanpa konversi (magang mandiri) dapat diisi kapan saja.</p>}
-            </>
-          )}
-          {data.siap_diajukan.length === 0 && perluDilengkapi.length === 0 && mandiriDraft.length === 0 && <p className="kosong">Tidak ada dokumen yang perlu dilengkapi.</p>}
-        </section>
-
-        <section className="kartu masuk">
-          <h2>Status Pengajuan Saat Ini</h2>
-          {terakhir ? (
-            <>
-              <Badge nilai={terakhir.status} />
-              <p className="isi" style={{ marginTop: 10 }}>{terakhir.nama_perusahaan} · {terakhir.nomor}</p>
-              <Link className="btn garis kecil" style={{ marginTop: 12 }} to={`/konversi-sks/riwayat/${terakhir.id}`}>Lihat Detail</Link>
-            </>
-          ) : mandiriTerakhir ? (
-            <>
-              <Badge nilai={mandiriTerakhir.status} />
-              <p className="isi" style={{ marginTop: 10 }}>{mandiriTerakhir.nama_perusahaan} · Tanpa Konversi (Magang Mandiri)</p>
-              <Link className="btn garis kecil" style={{ marginTop: 12 }} to={`/konversi-sks/mandiri/${mandiriTerakhir.id}`}>Lihat Detail</Link>
-            </>
-          ) : (
-            <>
-              <Badge nilai="belum" label="Belum Mengajukan" />
-              <p className="isi" style={{ marginTop: 10 }}>Anda belum melaporkan penerimaan atau mengajukan konversi SKS.</p>
-            </>
-          )}
-        </section>
+            )}
+          </section>
+        </div>
       </div>
+    </div>
+  );
+}
+
+function StatusJalur({ data, mandiri }) {
+  return (
+    <div className="sks-status">
+      <h3>{mandiri ? 'Magang mandiri' : 'Konversi SKS'}</h3>
+      {!data ? <p className="sks-keterangan">Belum ada pengajuan.</p> : (
+        <>
+          <Badge nilai={data.status} label={data.status === 'draft' ? 'Draf' : undefined} />
+          <p>{data.nama_perusahaan}</p>
+          <p className="sks-keterangan">{mandiri ? data.nomor_rekomendasi : data.nomor}</p>
+          <Link className="sks-link" to={`/konversi-sks/${mandiri ? 'mandiri' : 'riwayat'}/${data.id}`}>{mandiri ? 'Lihat laporan' : 'Lihat detail konversi'}</Link>
+        </>
+      )}
     </div>
   );
 }
@@ -278,197 +302,6 @@ export function LaporMandiri() {
       )}
 
       {berhasil && <Berhasil judul="Magang Mandiri Tercatat" aksi={[{ to: '/dashboard', label: 'Ke Dashboard' }, { to: `/konversi-sks/mandiri/${n.id}`, label: 'Lihat Detail', utama: true }]} />}
-    </div>
-  );
-}
-
-// ---------- Wizard pengajuan (3 langkah) ----------
-export function AjukanKonversi() {
-  const { id } = useParams();
-  const [params] = useSearchParams();
-  const detail = useApi(id && /^[1-9]\d*$/.test(id) ? `/mahasiswa/konversi/${id}` : null);
-  const k = detail.data;
-  if (id && detail.memuat) return <Muat />;
-  if (id && (!k || detail.error || String(k.id) !== id)) {
-    return (
-      <div className="halaman sks">
-        <h1>Pengajuan belum bisa dibuka</h1>
-        <p role="alert">{detail.error?.message || 'Pengajuan tidak ditemukan.'}</p>
-        <div className="sks-aksi">
-          {detail.error && <button className="btn isi" onClick={detail.muat}>Coba lagi</button>}
-          <Link className="btn garis" to="/konversi-sks">Kembali ke pilihan jalur</Link>
-        </div>
-      </div>
-    );
-  }
-  if (k && !['draft', 'ditolak'].includes(k.status)) {
-    return (
-      <div className="halaman sks">
-        <h1>Pengajuan sudah dikirim</h1>
-        <p>{k.nama_perusahaan} · {k.nomor}</p>
-        <Link className="kembali" to={`/konversi-sks/riwayat/${id}`}>Lihat status pengajuan</Link>
-      </div>
-    );
-  }
-  return <FormKonversi key={id ?? `baru-${params.get('pengajuan')}`} awal={k} />;
-}
-
-function FormKonversi({ awal }) {
-  const { me } = useOutletContext();
-  const [params] = useSearchParams();
-  const { data: daftar } = useApi('/mahasiswa/konversi');
-  const formRef = useRef(null);
-  const [tahap, setTahap] = useState(0);
-  const [k, setK] = useState(awal);
-  const [form, setForm] = useState({
-    posisi: awal?.posisi ?? '', tgl_mulai: awal?.tgl_mulai ?? '', tgl_selesai: awal?.tgl_selesai ?? '',
-  });
-  const [yakin, setYakin] = useState(false);
-  const { galat, setGalat, sibuk, jalan: aksi } = useProses();
-  const [berhasil, setBerhasil] = useState(false);
-
-  const idPengajuan = k?.id_pengajuan ?? Number(params.get('pengajuan'));
-  const perusahaan = k?.nama_perusahaan ?? daftar?.siap_diajukan.find((p) => p.id === idPengajuan)?.nama_perusahaan ?? '';
-  const ubah = (nama) => (e) => setForm({ ...form, [nama]: e.target.value });
-
-  // Mengunggah sebelum informasi disimpan dianggap menyimpan informasi lebih dulu.
-  async function simpan() {
-    if (!formRef.current.reportValidity()) throw new Error('Lengkapi informasi magang terlebih dahulu.');
-    const x = await api(k ? `/mahasiswa/konversi/${k.id}` : '/mahasiswa/konversi', { method: k ? 'PUT' : 'POST', body: { ...form, id_pengajuan: idPengajuan } });
-    setK(x);
-    return x;
-  }
-  const unggah = (rute, simpanDulu) => async (file) => {
-    const x = simpanDulu ? await simpan() : k;
-    setK(await api(`/mahasiswa/konversi/${x.id}/${rute}`, { method: 'POST', berkas: file }));
-  };
-
-  const judulTahap = ['Surat Penerimaan Perusahaan', 'Upload Silabus Magang', 'Konfirmasi Pengajuan'][tahap];
-  const subTahap = [
-    'Surat ini menjadi bukti bahwa Anda sudah diterima magang di perusahaan. Admin Prodi akan memeriksanya.',
-    'Unduh template dari kampus, lengkapi, lalu unggah kembali.',
-    'Periksa kembali data dan dokumen sebelum dikirim ke Admin Prodi.',
-  ][tahap];
-
-  if (!idPengajuan) return <p className="sub">Pilih surat rekomendasi dari <Link to="/konversi-sks">halaman konversi</Link>.</p>;
-
-  return (
-    <div className="halaman sks">
-      <Steps langkah={['Surat Penerimaan', 'Silabus', 'Konfirmasi']} aktif={tahap} />
-      <header className="masuk">
-        <h1 className="judul">{judulTahap}</h1>
-        <p className="sub">{subTahap}</p>
-      </header>
-
-      {awal?.status === 'ditolak' && (
-        <section className="sks-revisi">
-          <h2>Alasan penolakan</h2>
-          <p>{awal.alasan_penolakan || 'Hubungi Admin Prodi untuk keterangan lebih lanjut.'}</p>
-          {tahap === 0 && k.surat_penerimaan && <button className="btn garis kecil" disabled={sibuk} onClick={() => formRef.current.requestSubmit()}>Periksa silabus</button>}
-          {tahap > 0 && <button className="btn garis kecil" disabled={sibuk} onClick={() => { setYakin(false); setTahap(0); }}>Periksa surat penerimaan</button>}
-        </section>
-      )}
-
-      <div className="dua-kolom">
-        <div className="kolom-samping">
-          {tahap === 0 && (
-            <form ref={formRef} className="kartu" onSubmit={(e) => { e.preventDefault(); aksi(async () => { const x = await simpan(); if (!x.surat_penerimaan) throw new Error('Unggah surat penerimaan terlebih dahulu.'); setTahap(1); }); }}>
-              <h2>Informasi Magang</h2>
-              <div className="grid-form">
-                <label>Nama Perusahaan<input readOnly value={perusahaan} /></label>
-                <label>Posisi / Divisi Magang *<input required maxLength={100} value={form.posisi} onChange={ubah('posisi')} /></label>
-                <label>Tanggal Mulai Magang *<input type="date" required value={form.tgl_mulai} onChange={ubah('tgl_mulai')} /></label>
-                <label>Tanggal Selesai Magang *<input type="date" required min={form.tgl_mulai} value={form.tgl_selesai} onChange={ubah('tgl_selesai')} /></label>
-              </div>
-              <div className="syarat-dok">
-                <div>
-                  <div className="judul-dok">Unggah Surat Penerimaan (PDF)<span className="pil wajib">Wajib</span></div>
-                  <Upload label="Surat penerimaan" nonaktif={sibuk} berkas={k?.surat_penerimaan} tautan={k && `/mahasiswa/konversi/${k.id}/surat-penerimaan`} onPilih={unggah('surat-penerimaan', true)} />
-                </div>
-              </div>
-              {galat && <p className="pesan galat" role="alert" style={{ marginTop: 16 }}>{galat}</p>}
-              <div className="baris-aksi">
-                <button type="button" className="btn garis" onClick={() => navigate('/konversi-sks')}>Kembali</button>
-                <button type="submit" className="btn isi" disabled={sibuk}>Lanjut ke Tahap 2</button>
-              </div>
-            </form>
-          )}
-
-          {tahap === 1 && (
-            <section className="kartu">
-              <h2>A. Unduh Form Isian Magang</h2>
-              <p className="isi">Unduh form kosong ini, isi sendiri, lalu unggah kembali sebagai silabus. Jangan mengubah struktur formnya.</p>
-              <div className="baris-dok" style={{ marginTop: 12 }}>
-                Form_Magang_Mitra_2026.docx
-                {daftar?.template_tersedia
-                  ? <button type="button" className="btn keras kecil" onClick={() => unduhBerkas('/mahasiswa/konversi/template-silabus', 'Form_Magang_Mitra_2026.docx').catch((e) => setGalat(e.message))}>Unduh Form Isian Magang</button>
-                  : <span className="badge kuning">Belum disediakan prodi</span>}
-              </div>
-              <h2 style={{ marginTop: 24 }}>B. Upload Silabus <span className="pil wajib">Wajib</span></h2>
-              <Upload label="Silabus magang" nonaktif={sibuk} berkas={k.silabus} tautan={`/mahasiswa/konversi/${k.id}/silabus`} onPilih={unggah('silabus')} />
-              {galat && <p className="pesan galat" role="alert" style={{ marginTop: 16 }}>{galat}</p>}
-              <div className="baris-aksi">
-                <button type="button" className="btn garis" onClick={() => setTahap(0)}>Kembali</button>
-                <button type="button" className="btn isi" disabled={!k.silabus} onClick={() => setTahap(2)}>Lanjut ke Tahap 3</button>
-              </div>
-            </section>
-          )}
-
-          {tahap === 2 && (
-            <>
-              <section className="kartu">
-                <h2>A. Informasi Mahasiswa</h2>
-                <dl className="kv-grid">
-                  <div className="kv"><dt>Nama lengkap</dt><dd>{me.nama}</dd></div>
-                  <div className="kv"><dt>NPM</dt><dd>{me.npm}</dd></div>
-                  <div className="kv"><dt>Semester</dt><dd>{me.semester}</dd></div>
-                </dl>
-              </section>
-              <section className="kartu">
-                <h2>B. Informasi Perusahaan</h2>
-                <dl className="kv-grid">
-                  <div className="kv"><dt>Nama perusahaan</dt><dd>{k.nama_perusahaan}</dd></div>
-                  <div className="kv"><dt>Posisi / divisi</dt><dd>{k.posisi}</dd></div>
-                  <div className="kv"><dt>Periode magang</dt><dd>{rentang(k.tgl_mulai, k.tgl_selesai)}</dd></div>
-                </dl>
-              </section>
-              <section className="kartu">
-                <h2>C. Dokumen yang Diunggah</h2>
-                {[['Surat Penerimaan Perusahaan', k.surat_penerimaan, 'surat-penerimaan'], ['Silabus Magang', k.silabus, 'silabus']].map(([label, b, rute]) => (
-                  <div key={rute} className="baris-dok">
-                    <span>{label}<br /><small style={{ fontWeight: 400 }}>{b?.nama}</small></span>
-                    <TautanBerkas className="btn garis kecil" path={`/mahasiswa/konversi/${k.id}/${rute}`}>Lihat File</TautanBerkas>
-                  </div>
-                ))}
-              </section>
-            </>
-          )}
-        </div>
-
-        <div className="kolom-samping">
-          {tahap === 2 ? (
-            <section className="kartu">
-              <h2>Pernyataan</h2>
-              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontWeight: 400, color: 'var(--blue-17)' }}>
-                <input type="checkbox" checked={yakin} onChange={(e) => setYakin(e.target.checked)} style={{ marginTop: 3 }} />
-                Saya telah memastikan bahwa data dan dokumen yang dikirim sudah benar.
-              </label>
-              {galat && <p className="pesan galat" role="alert" style={{ marginTop: 12 }}>{galat}</p>}
-              <div className="baris-aksi">
-                <button type="button" className="btn garis" onClick={() => setTahap(1)}>Kembali</button>
-                <button type="button" className="btn kuning" disabled={!yakin || sibuk} onClick={() => aksi(async () => { setK(await api(`/mahasiswa/konversi/${k.id}/kirim`, { method: 'POST' })); setBerhasil(true); })}>Kirim Pengajuan</button>
-              </div>
-            </section>
-          ) : (
-            <section className="kartu">
-              <h2>Fungsi Dokumen</h2>
-              <p className="isi">{tahap === 0 ? 'Menunjukkan bahwa perusahaan menerima Anda untuk magang, termasuk posisi dan periode pelaksanaan.' : 'Silabus harus menggambarkan pekerjaan, tanggung jawab, dan kegiatan Anda selama magang.'}</p>
-            </section>
-          )}
-        </div>
-      </div>
-
-      {berhasil && <Berhasil judul="Pengajuan Berhasil Dikirim" aksi={[{ to: '/dashboard', label: 'Ke Dashboard' }, { to: `/konversi-sks/riwayat/${k.id}`, label: 'Lihat Status', utama: true }]} />}
     </div>
   );
 }
