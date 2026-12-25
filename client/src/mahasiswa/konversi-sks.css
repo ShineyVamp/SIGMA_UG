@@ -89,3 +89,8 @@
 @media (max-width: 359px) {
   .sks-ringkasan { grid-template-columns: minmax(0,1fr); }
 }
+
+.sks .dialog-latar { grid-template-columns: minmax(0, 1fr); }
+.sks .dialog { min-width: 0; max-height: 90dvh; overscroll-behavior: contain; }
+.sks .dialog .isi, .sks .dialog .pesan { margin-top: 12px; }
+.sks .dialog .dialog-aksi { flex-wrap: wrap; }

@@ -2,20 +2,19 @@ import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: MAHASISWA (FR-06, FR-07, FR-08). Pemeriksaan, pemetaan SKS, dan penerbitan surat konversi dikerjakan Admin Prodi (src/admin/).
 import TautanBerkas from '../components/Berkas.jsx';
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
-import { api, unduhBerkas, useApi } from '../api';
+import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { unduhBerkas, useApi } from '../api';
 import { beritahu } from '../components/Pemberitahuan.jsx';
 import Badge from '../components/Badge.jsx';
-import Berhasil from '../components/Berhasil.jsx';
 import { Kendala } from './Penerimaan.jsx';
-export { default as AjukanKonversi } from './AjukanKonversi.jsx';
 import Tabs from '../components/Tabs.jsx';
 import Timeline from '../components/Timeline.jsx';
-import Upload from '../components/Upload.jsx';
 import { rentang, sisaHari, tanggalAngka, tanggalPanjang } from '../format';
 import './mahasiswa.css';
 import './konversi-sks.css';
+
+export { default as AjukanKonversi } from './AjukanKonversi.jsx';
+export { default as LaporMandiri } from './LaporMandiri.jsx';
 
 // Surat sudah dibuat Admin Prodi; mahasiswa cukup mengunduh berkas PDF-nya.
 const unduhSurat = (path, nama) => unduhBerkas(path, nama).catch((e) => beritahu({ jenis: 'galat', judul: 'Surat tidak dapat diunduh', teks: e.message }));
@@ -40,24 +39,6 @@ function Kepala({ judul, sub }) {
       <Tabs items={[['/konversi-sks', 'Pilihan Jalur', true], ['/konversi-sks/riwayat', 'Riwayat Pengajuan']]} />
     </>
   );
-}
-
-function useProses() {
-  const [galat, setGalat] = useState(null);
-  const [sibuk, setSibuk] = useState(false);
-  async function jalan(fn) {
-    setGalat(null);
-    setSibuk(true);
-    try {
-      return await fn();
-    } catch (e) {
-      setGalat(e.message);
-      return null;
-    } finally {
-      setSibuk(false);
-    }
-  }
-  return { galat, setGalat, sibuk, jalan };
 }
 
 export default function KonversiSks() {
@@ -180,128 +161,6 @@ function StatusJalur({ data, mandiri }) {
           <Link className="sks-link" to={`/konversi-sks/${mandiri ? 'mandiri' : 'riwayat'}/${data.id}`}>{mandiri ? 'Lihat laporan' : 'Lihat detail konversi'}</Link>
         </>
       )}
-    </div>
-  );
-}
-
-// ---------- Lapor Magang Mandiri Tanpa Konversi (UC-11) ----------
-export function LaporMandiri() {
-  const { id } = useParams();
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const { data: daftar } = useApi('/mahasiswa/konversi');
-  const formRef = useRef(null);
-  const [n, setN] = useState(null);
-  const [form, setForm] = useState({ posisi: '', tgl_mulai: '', tgl_selesai: '' });
-  const [yakin, setYakin] = useState(false);
-  const [confirmHapus, setConfirmHapus] = useState(false);
-  const [berhasil, setBerhasil] = useState(false);
-  const { galat, setGalat, sibuk, jalan } = useProses();
-
-  useEffect(() => {
-    if (!id) return;
-    api(`/mahasiswa/penerimaan/${id}`).then((x) => {
-      setN(x);
-      setForm({ posisi: x.posisi, tgl_mulai: x.tgl_mulai, tgl_selesai: x.tgl_selesai });
-    }, (e) => setGalat(e.message));
-  }, [id, setGalat]);
-
-  const idPengajuan = n?.id_pengajuan ?? Number(params.get('pengajuan'));
-  const perusahaan = n?.nama_perusahaan ?? daftar?.siap_diajukan.find((p) => p.id === idPengajuan)?.nama_perusahaan ?? '';
-  const ubah = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-
-  async function simpan() {
-    if (!formRef.current.reportValidity()) throw new Error('Lengkapi informasi magang terlebih dahulu.');
-    const x = await api(n ? `/mahasiswa/penerimaan/${n.id}` : '/mahasiswa/penerimaan', { method: n ? 'PUT' : 'POST', body: { ...form, id_pengajuan: idPengajuan } });
-    setN(x);
-    return x;
-  }
-  const unggah = async (file) => {
-    const x = await simpan();
-    setN(await api(`/mahasiswa/penerimaan/${x.id}/surat-penerimaan`, { method: 'POST', berkas: file }));
-  };
-
-  if (!id && !idPengajuan) return <p className="sub">Pilih surat rekomendasi dari <Link to="/konversi-sks">halaman konversi</Link>.</p>;
-  if (id && !n) return galat ? <p className="sub" role="alert">{galat}</p> : <Muat />;
-
-  const terkunci = n && n.status !== 'draft';
-
-  return (
-    <div className="halaman" style={{ maxWidth: 980 }}>
-      <Kepala judul="Magang Mandiri (Tanpa Konversi SKS)" sub="Laporkan surat penerimaan magang dari perusahaan tanpa mengajukan konversi SKS." />
-      <Link to="/konversi-sks/riwayat" className="kembali">← Kembali ke Riwayat</Link>
-
-      {terkunci ? (
-        <div className="dua-kolom">
-          <section className="kartu masuk">
-            <div className="kartu-kepala">
-              <h2>Detail Magang Mandiri</h2>
-              <Badge nilai={n.status} />
-            </div>
-            <dl className="kv-grid" style={{ marginTop: 14 }}>
-              <div className="kv"><dt>Surat Rekomendasi</dt><dd>{n.nomor_rekomendasi}</dd></div>
-              <div className="kv"><dt>Perusahaan</dt><dd>{n.nama_perusahaan}</dd></div>
-              <div className="kv"><dt>Posisi / Divisi</dt><dd>{n.posisi}</dd></div>
-              <div className="kv"><dt>Periode Magang</dt><dd>{rentang(n.tgl_mulai, n.tgl_selesai)}</dd></div>
-            </dl>
-            <p className="banner-info" style={{ marginTop: 16 }}>
-              <strong>Magang Mandiri Tercatat</strong>
-              Penerimaan magang ini telah dicatat pada riwayat magang Anda tanpa pengajuan konversi SKS.
-            </p>
-          </section>
-          <section className="kartu masuk">
-            <h2>Surat Penerimaan Perusahaan</h2>
-            {n.surat_penerimaan ? (
-              <div className="baris-dok" style={{ marginTop: 12 }}>
-                <span>{n.surat_penerimaan.nama}</span>
-                <TautanBerkas className="btn isi kecil" path={`/mahasiswa/penerimaan/${n.id}/surat-penerimaan`}>Lihat PDF</TautanBerkas>
-              </div>
-            ) : <p className="kosong">Belum ada berkas.</p>}
-          </section>
-        </div>
-      ) : (
-        <div className="dua-kolom">
-          <form ref={formRef} className="kartu" onSubmit={(e) => { e.preventDefault(); jalan(async () => { await simpan(); beritahu({ judul: 'Draft tersimpan', teks: 'Anda dapat melanjutkannya kapan saja.' }); navigate('/konversi-sks'); }); }}>
-            <h2>Informasi Magang Mandiri</h2>
-            <div className="grid-form">
-              <label>Nama Perusahaan<input readOnly value={perusahaan} /></label>
-              <label>Posisi / Divisi Magang *<input required maxLength={100} value={form.posisi} onChange={ubah('posisi')} /></label>
-              <label>Tanggal Mulai Magang *<input type="date" required value={form.tgl_mulai} onChange={ubah('tgl_mulai')} /></label>
-              <label>Tanggal Selesai Magang *<input type="date" required min={form.tgl_mulai} value={form.tgl_selesai} onChange={ubah('tgl_selesai')} /></label>
-            </div>
-            <div className="syarat-dok">
-              <div>
-                <div className="judul-dok">Unggah Surat Penerimaan (PDF)<span className="pil wajib">Wajib</span></div>
-                <Upload label="Surat penerimaan" nonaktif={sibuk} berkas={n?.surat_penerimaan} tautan={n && `/mahasiswa/penerimaan/${n.id}/surat-penerimaan`} onPilih={unggah} />
-              </div>
-            </div>
-            <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontWeight: 400, color: 'var(--blue-17)', marginTop: 16 }}>
-              <input type="checkbox" checked={yakin} onChange={(e) => setYakin(e.target.checked)} style={{ marginTop: 3 }} />
-              Saya melaporkan penerimaan magang mandiri tanpa mengajukan konversi SKS untuk surat rekomendasi ini.
-            </label>
-            {galat && <p className="pesan galat" role="alert" style={{ marginTop: 12 }}>{galat}</p>}
-            <div className="baris-aksi">
-              <div className="kanan">
-                <button type="button" className="btn garis" onClick={() => navigate('/konversi-sks')}>Kembali</button>
-                {n && (!confirmHapus
-                  ? <button type="button" className="btn garis" style={{ color: 'var(--red-fg)', borderColor: 'var(--red-fg)' }} disabled={sibuk} onClick={() => setConfirmHapus(true)}>Hapus Draft</button>
-                  : <button type="button" className="btn garis" style={{ color: 'var(--red-fg)', borderColor: 'var(--red-fg)' }} disabled={sibuk} onClick={() => jalan(async () => { await api(`/mahasiswa/penerimaan/${n.id}`, { method: 'DELETE' }); beritahu({ judul: 'Draft dihapus', teks: 'Anda dapat memilih konversi SKS atau mengisi ulang.' }); navigate('/konversi-sks'); })}>Konfirmasi Hapus</button>)}
-              </div>
-              <div className="kanan">
-                <button type="submit" className="btn garis" disabled={sibuk}>Simpan Draft</button>
-                <button type="button" className="btn kuning" disabled={!n?.surat_penerimaan || !yakin || sibuk} onClick={() => jalan(async () => { const x = await simpan(); setN(await api(`/mahasiswa/penerimaan/${x.id}/kirim`, { method: 'POST' })); setBerhasil(true); })}>Kirim Laporan</button>
-              </div>
-            </div>
-          </form>
-
-          <section className="kartu">
-            <h2>Catatan Magang Mandiri</h2>
-            <p className="isi">Pilihan ini untuk mahasiswa yang diterima magang tetapi <strong>tidak mengajukan konversi SKS</strong>. Data tetap tercatat pada riwayat magang untuk penghitungan batas maksimal 2 kali magang.</p>
-          </section>
-        </div>
-      )}
-
-      {berhasil && <Berhasil judul="Magang Mandiri Tercatat" aksi={[{ to: '/dashboard', label: 'Ke Dashboard' }, { to: `/konversi-sks/mandiri/${n.id}`, label: 'Lihat Detail', utama: true }]} />}
     </div>
   );
 }
