@@ -1,9 +1,10 @@
 import Muat from '../components/Muat.jsx';
+import InputSandi from '../components/InputSandi.jsx';
 // HALAMAN MASUK, DAFTAR, LUPA KATA SANDI (publik). Dipakai semua peran: setelah masuk, peran dibaca server dari
 // tabel users, sehingga Admin Prodi dan Dosen Pendamping cukup diarahkan ke dasbor masing-masing (lihat arahPeran).
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { NAMA_SIGMA, SEMESTER_PROFIL } from '../konfigurasi';
+import { EMAIL_PRODI, NAMA_SIGMA, SEMESTER_PROFIL } from '../konfigurasi';
 import { icon, logo } from '../assets';
 import { api } from '../api';
 import { PESAN_ALAMAT, PESAN_NPM, POLA_NPM, REGEX_ALAMAT, rapikanAlamat } from '../format';
@@ -24,7 +25,7 @@ function Tata({ judul, sub, children, kaki }) {
     <div className="auth">
       <aside className="auth-samping">
         <div className="auth-pesan">
-          <Link to="/" className="auth-merek"><img src={logo} alt="" width="32" height="32" />SIGMA UG</Link>
+          <Link to="/" className="auth-merek"><img src={logo} alt="" width="44" height="44" /><span>SIGMA UG<small>Universitas Gunadarma</small></span></Link>
           <h2>{NAMA_SIGMA}</h2>
           <p>Ruang digital untuk pengajuan magang Prodi Sistem Informasi.</p>
           <ul>
@@ -37,8 +38,12 @@ function Tata({ judul, sub, children, kaki }) {
           <Link to="/" className="auth-kembali">← Kembali ke beranda</Link>
           <h1>{judul}</h1>
           {sub && <p className="auth-sub">{sub}</p>}
-          {!supabaseSiap && <p className="banner-peringatan" role="alert"><strong>Supabase belum dikonfigurasi</strong>Isi client/.env (VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY) lalu jalankan ulang klien.</p>}
-          {children}
+          {!supabaseSiap ? (
+            <div className="auth-layanan">
+              <p role="alert"><strong>Layanan akun sementara tidak tersedia</strong>Silakan coba lagi. Jika kendala berlanjut, hubungi Program Studi di <a href={`mailto:${EMAIL_PRODI}`}>{EMAIL_PRODI}</a>.</p>
+              <button type="button" className="btn isi" onClick={() => window.location.reload()}>Coba lagi</button>
+            </div>
+          ) : children}
           <p className="auth-kaki">{kaki}</p>
         </div>
       </main>
@@ -48,22 +53,6 @@ function Tata({ judul, sub, children, kaki }) {
 
 function Kolom({ label, ...props }) {
   return <label>{label}<input {...props} /></label>;
-}
-
-// Kolom kata sandi dengan tombol tampil/sembunyi (desain Figma). `tambahan` = tautan di sisi kanan label.
-function Sandi({ label, tambahan, ...props }) {
-  const [lihat, setLihat] = useState(false);
-  return (
-    <label>
-      <span className="auth-label">{label}{tambahan}</span>
-      <span className="auth-sandi">
-        <input {...props} type={lihat ? 'text' : 'password'} />
-        <button type="button" className="auth-mata" aria-label={lihat ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} onClick={() => setLihat(!lihat)}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />{lihat && <path d="M3 3l18 18" />}</svg>
-        </button>
-      </span>
-    </label>
-  );
 }
 
 // Peringatan sesi di halaman masuk: akun sedang dipakai di perangkat lain (?sesi=lain) atau sesi sudah berakhir (?sesi=berakhir).
@@ -165,7 +154,7 @@ export function Masuk() {
       {params.get('sesi') === 'habis' && <p className="banner-info" role="status">Sesi berakhir karena tidak ada aktivitas selama 30 menit. Silakan masuk kembali.</p>}
       <form onSubmit={kirim} className="auth-form">
         <Kolom label="Email" name="email" type="email" autoComplete="email" required />
-        <Sandi label="Kata sandi" tambahan={<Link to="/lupa-password" className="auth-lupa">Lupa kata sandi?</Link>} name="password" autoComplete="current-password" required />
+        <InputSandi label="Kata sandi" tambahan={<Link to="/lupa-password" className="auth-lupa">Lupa kata sandi?</Link>} name="password" autoComplete="current-password" required />
         {galatTampil && <p className="pesan galat" role="alert">{galatTampil}</p>}
         <button className="btn isi auth-tombol" type="submit" disabled={sibuk || sibukGoogle || !supabaseSiap}>{sibuk ? 'Memproses…' : 'Masuk'}</button>
       </form>
@@ -233,9 +222,8 @@ export function Daftar() {
           <Kolom label="Nama lengkap" name="nama" autoComplete="name" required maxLength={60} defaultValue={isi.nama} placeholder="Masukkan nama lengkap Anda" />
           <Kolom label="NPM" name="npm" required inputMode="numeric" pattern={POLA_NPM} title={PESAN_NPM} defaultValue={isi.npm} placeholder="Masukkan NPM Anda" />
           <Kolom label="Email" name="email" type="email" autoComplete="email" required defaultValue={isi.email} placeholder="Masukkan email Anda" />
-          <Sandi label="Kata sandi" name="password" autoComplete="new-password" maxLength={72} required defaultValue={isi.password} placeholder="Masukkan kata sandi Anda" />
-          <p className="auth-petunjuk">Kata sandi {ATURAN_SANDI}.</p>
-          <Sandi label="Konfirmasi kata sandi" name="ulang" autoComplete="new-password" maxLength={72} required defaultValue={isi.ulang} placeholder="Ulangi kata sandi Anda" />
+          <InputSandi label="Kata sandi" name="password" petunjuk={`Kata sandi ${ATURAN_SANDI}.`} autoComplete="new-password" maxLength={72} required defaultValue={isi.password} placeholder="Masukkan kata sandi Anda" />
+          <InputSandi label="Konfirmasi kata sandi" name="ulang" autoComplete="new-password" maxLength={72} required defaultValue={isi.ulang} placeholder="Ulangi kata sandi Anda" />
           {galatLokal && <p className="pesan galat" role="alert">{galatLokal}</p>}
           <button className="btn garis auth-tombol" type="submit">Selanjutnya →</button>
         </form>
@@ -296,9 +284,8 @@ export function AturUlangPassword() {
         <p className="banner-galat" role="alert"><strong>Tautan tidak valid</strong>Tautan sudah kedaluwarsa. <Link to="/lupa-password">Minta tautan baru</Link>.</p>
       ) : (
         <form onSubmit={kirim} className="auth-form">
-          <Sandi label="Kata sandi baru" name="password" autoComplete="new-password" maxLength={72} required />
-          <p className="auth-petunjuk">Kata sandi {ATURAN_SANDI}.</p>
-          <Sandi label="Ulangi kata sandi" name="ulang" autoComplete="new-password" maxLength={72} required />
+          <InputSandi label="Kata sandi baru" name="password" petunjuk={`Kata sandi ${ATURAN_SANDI}.`} autoComplete="new-password" maxLength={72} required />
+          <InputSandi label="Ulangi kata sandi" name="ulang" autoComplete="new-password" maxLength={72} required />
           {galat && <p className="pesan galat" role="alert">{galat}</p>}
           <button className="btn isi auth-tombol" type="submit" disabled={sibuk || memuat}>{sibuk ? 'Menyimpan…' : 'Simpan Kata Sandi'}</button>
         </form>

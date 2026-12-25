@@ -72,7 +72,7 @@ export function pesanAuth(error) {
   if (/email not confirmed/i.test(m)) return 'Email belum dikonfirmasi. Periksa kotak masuk Anda.';
   if (/already registered|already been registered/i.test(m)) return 'Email ini sudah terdaftar. Silakan masuk.';
   if (/password should (be at least|contain)|weak.?password/i.test(m)) return `Kata sandi belum memenuhi syarat: ${ATURAN_SANDI}.`;
-  if (/provider is not enabled|unsupported provider/i.test(m)) return 'Login Google belum diaktifkan pada server autentikasi (Supabase).';
+  if (/provider is not enabled|unsupported provider/i.test(m)) return 'Masuk dengan Google belum tersedia. Gunakan email dan kata sandi atau hubungi Program Studi.';
   if (/access_denied|user denied|cancel/i.test(m)) return 'Login Google dibatalkan.';
   if (/identity.*already|email.*exists/i.test(m)) return 'Email ini sudah terhubung dengan metode masuk lain.';
   if (/rate limit|too many/i.test(m)) return 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.';

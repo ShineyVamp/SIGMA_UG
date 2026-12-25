@@ -7,3 +7,4 @@ export const WA_GROUP_URL = import.meta.env.VITE_WA_GROUP_URL || 'https://chat.w
 
 export const NAMA_SIGMA = 'Sistem Informasi Gerbang Magang Akademik';
 export const SEMESTER_PROFIL = [5, 6, 7];
+export const EMAIL_PRODI = 'esurket@gunadarma.ac.id';

@@ -26,9 +26,8 @@ export default function UbahPassword({ onTutup }) {
   return (
     <Dialog judul="Ubah Password" onTutup={onTutup}>
       <form className="aksi-form" style={{ marginTop: 0 }} onSubmit={kirim}>
-        <label>Kata sandi baru<InputSandi name="baru" maxLength={72} required autoComplete="new-password" /></label>
-        <p className="catatan-kecil" style={{ marginTop: 0 }}>Kata sandi {ATURAN_SANDI}.</p>
-        <label>Ulangi kata sandi baru<InputSandi name="ulang" maxLength={72} required autoComplete="new-password" /></label>
+        <InputSandi label="Kata sandi baru" petunjuk={`Kata sandi ${ATURAN_SANDI}.`} name="baru" maxLength={72} required autoComplete="new-password" />
+        <InputSandi label="Ulangi kata sandi baru" name="ulang" maxLength={72} required autoComplete="new-password" />
         {galat && <p className="pesan galat" role="alert">{galat}</p>}
         <div className="dialog-aksi">
           <button type="button" className="btn garis" onClick={onTutup}>Batal</button>

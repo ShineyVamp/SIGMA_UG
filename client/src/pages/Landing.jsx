@@ -4,7 +4,7 @@ import { icon, logo } from '../assets';
 import Maskot from '../components/Maskot.jsx';
 import MaskotHero from './MaskotHero.jsx';
 import { usePeriode } from '../components/StatusPeriode.jsx';
-import { NAMA_SIGMA, SEMESTER_PROFIL, WA_GROUP_URL } from '../konfigurasi';
+import { EMAIL_PRODI, NAMA_SIGMA, SEMESTER_PROFIL, WA_GROUP_URL } from '../konfigurasi';
 import { labelBulan, syaratPeriode, rentang, rentangOpsional, sisaHari, tanggalPanjang } from '../format';
 import './landing.css';
 
@@ -83,7 +83,7 @@ const tanya = ({ profil, syarat }) => [
 // Daftar cadangan jika kategori dari API kosong.
 const MITRA_UMUM = ['Kementerian / Instansi Pemerintah', 'BUMN', 'Program MAGENTA', 'Perusahaan Terbuka (Tbk.)'];
 
-const kontak = { alamat: 'Kampus Depok, Universitas Gunadarma', telepon: '0821-2745-3186', email: 'esurket@gunadarma.ac.id' };
+const kontak = { alamat: 'Kampus Depok, Universitas Gunadarma', telepon: '0821-2745-3186', email: EMAIL_PRODI };
 
 function IkonWA({ ukuran = 22 }) {
   return (

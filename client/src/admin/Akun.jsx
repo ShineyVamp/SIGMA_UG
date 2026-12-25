@@ -68,9 +68,9 @@ function TambahDosen({ onTutup, muat }) {
           <label>NIDN *<input required pattern="[0-9A-Za-z]{5,20}" title="5–20 huruf atau angka" value={f.nidn} onChange={isi('nidn')} /></label>
           <label>No. Telepon *<input required pattern="08\d{8,11}" title="10–13 digit, diawali 08" placeholder="08xxxxxxxxxx" value={f.no_telepon} onChange={isi('no_telepon')} /></label>
           <label className="penuh">Email *<input required type="email" maxLength={100} value={f.email} onChange={isi('email')} /></label>
-          <label className="penuh">Kata Sandi Awal *<InputSandi required maxLength={72} autoComplete="new-password" value={f.password} onChange={isi('password')} /></label>
+          <InputSandi className="penuh" tandaWajib label="Kata sandi awal" petunjuk={`Kata sandi awal ${ATURAN_SANDI}.`} required maxLength={72} autoComplete="new-password" value={f.password} onChange={isi('password')} />
         </div>
-        <p className="catatan-kecil" style={{ marginTop: 0 }}>Kata sandi awal {ATURAN_SANDI}. Tautan verifikasi dikirim ke email di atas; dosen baru bisa masuk setelah mengkliknya. Sampaikan kata sandi awal ini kepada dosen, yang bisa menggantinya lewat “Lupa kata sandi”.</p>
+        <p className="catatan-kecil" style={{ marginTop: 0 }}>Tautan verifikasi dikirim ke email di atas. Dosen baru bisa masuk setelah mengkliknya. Sampaikan kata sandi awal ini kepada dosen, yang bisa menggantinya lewat “Lupa kata sandi”.</p>
         {galat && <p className="pesan galat" role="alert">{galat}</p>}
         <div className="dialog-aksi">
           <button className="btn garis" type="button" onClick={onTutup}>Batal</button>
