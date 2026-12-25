@@ -53,7 +53,7 @@ function Isi() {
       maskot="papan"
       lonceng={<Notifikasi />}
     >
-      <Outlet />
+      <Outlet context={infoPeriode} />
     </Kerangka>
   );
 }

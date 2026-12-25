@@ -1,0 +1,46 @@
+.periode-admin { grid-template-columns: minmax(0, 1fr); }
+.periode-admin .kembali { min-height: 36px; }
+.periode-admin .dialog-aksi { flex-wrap: wrap; }
+.periode-admin .dialog-aksi .btn { white-space: normal; }
+.periode-admin .admin-filter input { max-width: 100%; }
+.periode-status { display: grid; justify-items: start; gap: 4px; }
+.periode-status small, .periode-jadwal small { color: var(--violet-39); font-size: 13px; }
+.periode-daftar .admin-aksi { gap: 6px 12px; }
+@container tabel (width > 42rem) {
+  .periode-daftar td[data-kolom^="Batas"] { white-space: nowrap; }
+  .periode-daftar td:last-child { width: 260px; }
+  .periode-daftar .periode-status { min-width: 80px; }
+}
+@container tabel (42rem < width < 62rem) {
+  .periode-daftar td:last-child { width: 136px; }
+  .periode-daftar .admin-aksi { gap: 4px 8px; }
+}
+.periode-kepala, .periode-catatan { padding: 16px 20px; background: #f6f3fa; border-inline-start: 4px solid var(--violet-33); }
+.periode-kepala p { margin-top: 6px; color: var(--violet-39); }
+.periode-kepala .periode-status { margin-right: 8px; }
+.periode-isi { max-width: 78ch; white-space: pre-wrap; }
+.periode-detail { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: clamp(28px, 4vw, 64px); }
+.periode-detail section + section { margin-top: 28px; }
+.periode-jadwal { margin-top: 14px; }
+.periode-jadwal > div {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 4px 16px; padding: 13px 0; border-top: 1px solid var(--grey-92);
+}
+.periode-jadwal dt { color: var(--violet-39); }
+.periode-jadwal dd { margin: 0; font-weight: 500; }
+.periode-jadwal small { display: block; margin-top: 4px; font-weight: 400; }
+.periode-ringkasan { display: grid; gap: 12px; margin-top: 16px; }
+.periode-ringkasan strong { font-size: 16px; }
+.periode-ringkasan .periode-jadwal { margin: 0; border-bottom: 1px solid var(--grey-92); }
+.periode-ringkasan .periode-jadwal > div { padding: 9px 0; }
+.periode-ringkasan .periode-catatan { padding: 12px; }
+@media (max-width: 1120px) {
+  .periode-detail { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .periode-admin .kembali, .periode-admin .btn.kecil, .periode-admin .admin-tautan { min-height: 44px; }
+  .periode-jadwal > div { grid-template-columns: minmax(0, 1fr); }
+  .periode-kepala { padding: 16px; }
+  .periode-kepala .periode-status { width: 100%; }
+  .periode-admin .dialog-aksi .btn { flex: 1 1 auto; }
+}

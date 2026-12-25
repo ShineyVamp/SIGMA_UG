@@ -1,89 +1,118 @@
+import { useState, useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import { api, useAksi, useApi } from '../api';
 import { useDetailDaftar, useFilterDaftar, useKembaliDaftar } from '../components/daftar';
 import Tabel from '../components/Tabel.jsx';
-import Muat from '../components/Muat.jsx';
-// PERAN: ADMIN PRODI — informasi dan pengaturan periode magang (FR-09). Periode terbaru yang dipublikasikan menjadi periode berjalan
-// di seluruh sistem (landing, dashboard mahasiswa, batas pengajuan surat, konversi, dan laporan). Draft belum terlihat mahasiswa.
-// Status tampilan: Aktif (dipublikasikan), Draft, Selesai (semua tenggat sudah lewat).
-import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { api, useAksi, useApi } from '../api';
 import Dialog from '../components/Dialog.jsx';
-import { tanggalAngka, tanggalPanjang } from '../format';
+import { tanggalAngka } from '../format';
+import { identitas, JadwalPeriode, MuatPeriode, RingkasanPeriode, StatusPeriodeAdmin, useSimpanPeriode } from './JadwalPeriode.jsx';
+import './keputusan.css';
+import './periode.css';
 
-const KOSONG = {
-  tahun_akademik: '', gelombang: '1', nama_periode: '', deskripsi: '', semester: '',
-  tgl_buka: '', tgl_tutup: '', tgl_pengumuman: '', tgl_mulai_pelaksanaan: '', tgl_selesai_pelaksanaan: '',
-  tgl_buka_konversi: '', batas_konversi: '', tgl_buka_dokumen: '', batas_laporan: '',
-  min_semester: '5', min_ipk: '3.00', ketentuan: '',
-};
-const DARI = (p) => Object.fromEntries(Object.keys(KOSONG).map((k) => [k, p[k] == null ? '' : String(p[k])]));
-const STATUS = { aktif: ['Aktif', 'hijau'], draft: ['Draft', 'abu'], selesai: ['Selesai', 'merah'] };
-const tgl = (v) => (v ? tanggalPanjang(v) : '–');
+const FILTER = { cari: '', status: 'semua' };
 const pendek = (v) => (v ? tanggalAngka(v) : '–');
-const Status = ({ nilai }) => <span className={`badge ${STATUS[nilai][1]}`}>{STATUS[nilai][0]}</span>;
 
-export function DaftarPeriode() {
-  const [{ cari, status }, saringDaftar] = useFilterDaftar({ cari: '', status: 'semua' });
-  const { data, error, muat } = useApi(`/admin/periode?status=${status}&q=${encodeURIComponent(cari)}`);
-  const detail = useDetailDaftar(data);
-  const [ubah, setUbah] = useState(null); // periode yang akan diaktifkan / dinonaktifkan
-  const { sibuk, galat, jalan } = useAksi(muat);
-  const aktif = ubah?.status_tampil === 'aktif';
+function KonfirmasiStatus({ periode, tutup, muat }) {
+  const info = useOutletContext();
+  const { jalan, sibuk, galat } = useSimpanPeriode();
+  const aktif = periode.status === 'dipublikasikan';
+  const status = aktif ? 'draft' : 'dipublikasikan';
+  const aksi = aktif ? 'Nonaktifkan' : 'Aktifkan';
+
+  async function konfirmasi() {
+    const hasil = await jalan(() => api(`/admin/periode/${periode.id_periode}/status`, {
+      method: 'POST', body: { status },
+    }), { judul: aktif ? 'Periode dinonaktifkan' : 'Periode dipublikasikan', teks: identitas(periode) });
+    if (hasil) {
+      tutup();
+      muat();
+      info.muat();
+    }
+  }
 
   return (
-    <div className="halaman admin-lebar">
-      <header className="halaman-kepala masuk">
+    <Dialog judul={`${aksi} periode?`} lebar={620} onTutup={tutup} sibuk={sibuk}>
+      <RingkasanPeriode periode={periode} status={status} />
+      {galat && <p className="pesan galat" role="alert">{galat}</p>}
+      <div className="dialog-aksi">
+        <button className="btn garis" disabled={sibuk} onClick={tutup}>Batal</button>
+        <button className={`btn ${aktif ? 'garis bahaya' : 'isi'}`} disabled={sibuk} onClick={konfirmasi}>
+          {sibuk ? 'Menyimpan…' : aksi}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function DaftarPeriode() {
+  const [{ cari, status }, saring] = useFilterDaftar(FILTER);
+  const filterAktif = Boolean(cari || status !== 'semua');
+  const sumber = useApi(`/admin/periode?status=${status}&q=${encodeURIComponent(cari)}`);
+  const { data, error, memuat, muat } = sumber;
+  const detail = useDetailDaftar(data);
+  const [pilihan, pilih] = useState(null);
+
+  return (
+    <div className="halaman admin-lebar kerja-admin periode-admin">
+      <header className="halaman-kepala">
         <div>
-          <h1 className="judul">Informasi Periode</h1>
-          <p className="sub">Atur jadwal pengajuan surat, konversi SKS, dan pengumpulan dokumen. Periode terbaru yang dipublikasikan menjadi periode berjalan.</p>
+          <h1>Informasi Periode</h1>
+          <p className="sub">Beranda menampilkan satu periode. Jika beberapa periode dipublikasikan, yang paling baru dibuat menjadi acuan mahasiswa.</p>
         </div>
-        <Link to="/admin/periode/baru" {...detail('tambah-periode')} className="btn kuning">+ Tambah Periode</Link>
+        <Link to="/admin/periode/baru" {...detail('tambah-periode')} className="btn kuning">Tambah Periode</Link>
       </header>
-      {galat && <p className="banner-galat" role="alert">{galat}</p>}
 
-      <section className="kartu">
-        <div className="alat-tabel">
-          <input type="search" placeholder="Cari tahun akademik atau nama periode…" aria-label="Cari periode" value={cari} onChange={(e) => saringDaftar({ cari: e.target.value })} />
-          <select aria-label="Status periode" value={status} onChange={(e) => saringDaftar({ status: e.target.value })}>
-            <option value="semua">Semua Status</option><option value="aktif">Aktif</option><option value="draft">Draft</option><option value="selesai">Selesai</option>
+      <div className="admin-filter">
+        <label>Cari periode
+          <input type="search" placeholder="Tahun akademik atau nama periode" value={cari} onChange={(e) => saring({ cari: e.target.value })} />
+        </label>
+        <label>Status periode
+          <select value={status} onChange={(e) => saring({ status: e.target.value })}>
+            <option value="semua">Semua status</option><option value="aktif">Aktif</option><option value="draft">Draf</option><option value="selesai">Selesai</option>
           </select>
-        </div>
-        {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
-          <p className="kosong">Belum ada periode yang cocok. Mahasiswa belum bisa mengajukan surat sampai periode dipublikasikan.</p>
-        ) : (
-          <Tabel>
-            <table>
-              <thead><tr><th>Tahun Akademik</th><th>Semester</th><th>Gelombang</th><th>Batas Surat Rekomendasi</th><th>Batas Konversi</th><th>Batas Dokumen Akhir</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
-              <tbody>
-                {data.map((p) => (
-                  <tr key={p.id_periode}>
-                    <td>{p.tahun_akademik}{p.nama_periode && <small className="kecil-abu">{p.nama_periode}</small>}</td>
-                    <td>{p.semester ?? '–'}</td>
-                    <td>{p.gelombang}</td>
-                    <td>{pendek(p.tgl_tutup)}</td><td>{pendek(p.batas_konversi)}</td><td>{pendek(p.batas_laporan)}</td>
-                    <td><Status nilai={p.status_tampil} /></td>
-                    <td className="td-aksi">
-                      <Link className="btn garis kecil" to={`/admin/periode/${p.id_periode}`} {...detail(`baris-${p.id_periode}`)}>Detail</Link>
-                      <Link className="btn garis kecil" to={`/admin/periode/${p.id_periode}/ubah`} {...detail(`ubah-${p.id_periode}`)}>Edit</Link>
-                      {p.status_tampil !== 'selesai' && <button className={`btn garis kecil${p.status_tampil === 'aktif' ? ' bahaya' : ''}`} onClick={() => setUbah(p)}>{p.status_tampil === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}</button>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Tabel>
-        )}
-      </section>
+        </label>
+        {filterAktif && <button className="btn garis" onClick={() => saring(FILTER)}>Hapus filter</button>}
+        <span role="status" className="admin-redup">{memuat ? 'Mencari…' : !error && data && `${data.length} periode`}</span>
+      </div>
 
-      {ubah && (
-        <Dialog judul={aktif ? 'Nonaktifkan Periode?' : 'Aktifkan Periode?'} onTutup={() => setUbah(null)}>
-          <p className="isi">{aktif ? 'Periode kembali menjadi draft dan tidak lagi terlihat oleh mahasiswa.' : 'Periode ini menjadi periode berjalan dan terlihat oleh mahasiswa.'} <strong>{ubah.tahun_akademik}</strong></p>
-          <div className="dialog-aksi">
-            <button className="btn garis" onClick={() => setUbah(null)}>Batal</button>
-            <button className={`btn ${aktif ? 'garis bahaya' : 'isi'}`} disabled={sibuk} onClick={async () => { await jalan(() => api(`/admin/periode/${ubah.id_periode}/status`, { method: 'POST', body: { status: aktif ? 'draft' : 'dipublikasikan' } }), { judul: aktif ? 'Periode dinonaktifkan' : 'Periode diaktifkan' }); setUbah(null); }}>{aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
-          </div>
-        </Dialog>
+      {error || !data ? <MuatPeriode {...sumber} /> : !data.length ? (
+        <section className="admin-kosong" role="status">
+          <h2>{filterAktif ? 'Tidak ada periode yang cocok' : 'Belum ada periode magang'}</h2>
+          <p>{filterAktif ? 'Ubah pencarian atau hapus filter untuk melihat semua periode.' : 'Pilih Tambah Periode untuk menyusun jadwal pertama.'}</p>
+        </section>
+      ) : (
+        <Tabel className="periode-daftar">
+          <table aria-label="Periode magang dan batas pengumpulan">
+            <thead><tr><th>Periode</th><th>Batas surat</th><th>Batas konversi</th><th>Batas dokumen</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              {data.map((p) => (
+                <tr key={p.id_periode}>
+                  <td>
+                    <div className="admin-identitas">
+                      <strong>{p.nama_periode || p.tahun_akademik}</strong>
+                      <span>{identitas(p)}</span>
+                    </div>
+                  </td>
+                  <td>{pendek(p.tgl_tutup)}</td><td>{pendek(p.batas_konversi)}</td><td>{pendek(p.batas_laporan)}</td>
+                  <td><StatusPeriodeAdmin periode={p} /></td>
+                  <td>
+                    <div className="admin-aksi" role="group" aria-label={identitas(p)}>
+                      <Link className="admin-tautan" to={`/admin/periode/${p.id_periode}`} {...detail(`baris-${p.id_periode}`)}>Detail</Link>
+                      <Link className="btn garis kecil" to={`/admin/periode/${p.id_periode}/ubah`} {...detail(`ubah-${p.id_periode}`)}>Edit</Link>
+                      {p.status_tampil !== 'selesai' && (
+                        <button className={`btn garis kecil${p.status_tampil === 'aktif' ? ' bahaya' : ''}`} disabled={memuat} onClick={() => pilih(p)}>
+                          {p.status_tampil === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Tabel>
       )}
+      {pilihan && <KonfirmasiStatus periode={pilihan} tutup={() => pilih(null)} muat={muat} />}
     </div>
   );
 }
@@ -92,57 +121,69 @@ export function DetailPeriode() {
   const daftar = useKembaliDaftar('/admin/periode');
   const { state } = useLocation();
   const { id } = useParams();
-  const { data: p, error } = useApi(`/admin/periode/${id}`);
-  if (error) return <p className="sub" role="alert">{error.message}</p>;
-  if (!p) return <Muat />;
-  const ket = [['Maksimal Konversi', `${2} kali`], ['Minimal Semester', p.min_semester], ['Minimal IPK', Number(p.min_ipk).toFixed(2)], ['Ketentuan Nilai', 'Tidak ada nilai E']];
+  const sumber = useApi(`/admin/periode/${id}`);
+  const { data: p, error, muat, memuat } = sumber;
+  const [konfirmasi, setKonfirmasi] = useState(false);
+
   return (
-    <div className="halaman admin-lebar">
+    <div className="halaman kerja-admin periode-admin">
       <Link {...daftar} className="kembali">← Kembali ke Informasi Periode</Link>
-      <header className="halaman-kepala masuk">
-        <div>
-          <h1 className="judul">Detail Periode {p.tahun_akademik}</h1>
-          <p className="sub">{p.nama_periode} · Gelombang {p.gelombang}{p.semester ? ` · Semester ${p.semester}` : ''}</p>
-        </div>
-        <div className="aksi-keputusan" style={{ marginTop: 0 }}>
-          <Status nilai={p.status_tampil} />
-          <Link to={`/admin/periode/${p.id_periode}/ubah`} state={state} className="btn isi kecil">Edit Periode</Link>
-        </div>
+      <header>
+        <h1>Detail Periode</h1>
       </header>
-
-      <div className="tiga-kartu">
-        <section className="kartu"><h2>Jadwal Surat Rekomendasi</h2><dl className="kv-polos satu-kolom"><div><dt>Mulai</dt><dd>{tgl(p.tgl_buka)}</dd></div><div><dt>Berakhir</dt><dd>{tgl(p.tgl_tutup)}</dd></div></dl></section>
-        <section className="kartu"><h2>Jadwal Konversi SKS</h2><dl className="kv-polos satu-kolom"><div><dt>Mulai</dt><dd>{p.jadwal.find((j) => j.jenis === 'konversi') ? tgl(p.jadwal.find((j) => j.jenis === 'konversi').buka) : '–'}</dd></div><div><dt>Berakhir</dt><dd>{tgl(p.batas_konversi)}</dd></div></dl></section>
-        <section className="kartu"><h2>Jadwal Dokumen Magang</h2><dl className="kv-polos satu-kolom"><div><dt>Mulai</dt><dd>{tgl(p.tgl_buka_dokumen)}</dd></div><div><dt>Deadline</dt><dd>{tgl(p.batas_laporan)}</dd></div></dl></section>
-      </div>
-
-      <section className="kartu">
-        <h2>Jadwal Pengumuman dan Pelaksanaan Magang</h2>
-        <dl className="kv-polos">
-          <div><dt>Pengumuman / Konfirmasi</dt><dd>{tgl(p.tgl_pengumuman)}</dd></div>
-          <div><dt>Mulai Pelaksanaan</dt><dd>{tgl(p.tgl_mulai_pelaksanaan)}</dd></div>
-          <div><dt>Selesai Pelaksanaan</dt><dd>{tgl(p.tgl_selesai_pelaksanaan)}</dd></div>
-        </dl>
-      </section>
-
-      <div className="dua-kolom-admin rata">
-        <section className="kartu">
-          <h2>Ketentuan Magang</h2>
-          <dl className="kv-polos">{ket.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-          {p.ketentuan && <p className="isi" style={{ marginTop: 12 }}>{p.ketentuan}</p>}
-        </section>
-        <section className="kartu">
-          <h2>Ringkasan Periode</h2>
-          <dl className="kv-polos">
-            <div><dt>Mahasiswa mengajukan</dt><dd>{p.mengajukan}</dd></div>
-            <div><dt>Pengajuan diproses</dt><dd>{p.diproses}</dd></div>
-          </dl>
-          {p.deskripsi && <p className="isi" style={{ marginTop: 12 }}>{p.deskripsi}</p>}
-        </section>
-      </div>
+      {error || !p ? <MuatPeriode {...sumber} /> : (
+        <>
+          <div className="admin-baris periode-kepala">
+            <div>
+              <h2>{p.nama_periode || p.tahun_akademik}</h2>
+              <p>{identitas(p)}</p>
+            </div>
+            <div className="admin-aksi">
+              <StatusPeriodeAdmin periode={p} />
+              <Link to={`/admin/periode/${id}/ubah`} state={state} className="btn garis">Edit Periode</Link>
+              {p.status === 'draft' && <button className="btn isi" disabled={memuat} onClick={() => setKonfirmasi(true)}>Aktifkan periode</button>}
+            </div>
+          </div>
+          {p.deskripsi && <p className="periode-isi">{p.deskripsi}</p>}
+          <div className="periode-detail">
+            <section>
+              <h2>Jadwal magang</h2>
+              <JadwalPeriode periode={p} />
+            </section>
+            <div>
+              <section>
+                <h2>Ketentuan magang</h2>
+                <dl className="periode-jadwal">
+                  <div><dt>Minimal semester</dt><dd>{p.min_semester}</dd></div>
+                  <div><dt>Minimal IPK</dt><dd>{Number(p.min_ipk).toFixed(2).replace('.', ',')}</dd></div>
+                  <div><dt>Maksimal konversi</dt><dd>2 kali</dd></div>
+                  <div><dt>Ketentuan nilai</dt><dd>Tidak ada nilai E</dd></div>
+                </dl>
+                {p.ketentuan && <p className="periode-isi">{p.ketentuan}</p>}
+              </section>
+              <section>
+                <h2>Ringkasan pengajuan</h2>
+                <dl className="periode-jadwal">
+                  <div><dt>Mahasiswa mengajukan</dt><dd>{p.mengajukan}</dd></div>
+                  <div><dt>Pengajuan diproses</dt><dd>{p.diproses}</dd></div>
+                </dl>
+              </section>
+            </div>
+          </div>
+          {konfirmasi && <KonfirmasiStatus periode={p} tutup={() => setKonfirmasi(false)} muat={muat} />}
+        </>
+      )}
     </div>
   );
 }
+
+const KOSONG = {
+  tahun_akademik: '', gelombang: '1', nama_periode: '', deskripsi: '', semester: '',
+  tgl_buka: '', tgl_tutup: '', tgl_pengumuman: '', tgl_mulai_pelaksanaan: '', tgl_selesai_pelaksanaan: '',
+  tgl_buka_konversi: '', batas_konversi: '', tgl_buka_dokumen: '', batas_laporan: '',
+  min_semester: '5', min_ipk: '3.00', ketentuan: '',
+};
+const DARI = (p) => Object.fromEntries(Object.keys(KOSONG).map((k) => [k, p[k] == null ? '' : String(p[k])]));
 
 // Formulir "Tambah Periode" / ubah periode. Maks. konversi (2 kali) dan syarat nilai E ditetapkan SRS (BR-02, BR-03), jadi hanya tampil.
 export function FormPeriode() {
