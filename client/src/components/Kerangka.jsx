@@ -1,6 +1,6 @@
 // Kerangka aplikasi bersama semua peran (sidebar + header). Tiap peran memberi menu dan identitasnya sendiri:
 // mahasiswa/MahasiswaShell.jsx, admin/AdminShell.jsx, dosen/DosenShell.jsx.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { logo } from '../assets';
 import { useFokusDialog } from './Dialog.jsx';
@@ -69,8 +69,34 @@ function UserMenu({ nama, sub, profil, avatar }) {
   );
 }
 
+function PeringatanDiam({ sisa, lanjutkan, gagalKeluar, akhiri }) {
+  const panel = useRef(null);
+  useLayoutEffect(() => {
+    const dialog = panel.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  return (
+    <dialog className="dialog sesi-diam" ref={panel} role="alertdialog" aria-labelledby="judul-diam"
+      aria-describedby="info-diam" onCancel={(e) => e.preventDefault()}>
+      <h2 id="judul-diam">{sisa ? 'Sesi Anda akan berakhir' : 'Sesi Anda berakhir'}</h2>
+      <p id="info-diam">
+        {sisa > 0 && 'Anda akan keluar setelah 30 menit tanpa aktivitas. Lanjutkan sesi untuk menjaga isian yang belum disimpan.'}
+        {sisa === 0 && !gagalKeluar && 'Mengalihkan Anda ke halaman masuk…'}
+        {gagalKeluar && <span role="alert">Belum bisa keluar dari akun. Periksa koneksi Anda, lalu coba lagi.</span>}
+      </p>
+      <div className="dialog-aksi">
+        {sisa > 0 && <span role="timer">Sisa waktu {sisa} detik</span>}
+        {sisa > 0 && <button className="btn isi" type="button" onClick={lanjutkan}>Lanjutkan sesi</button>}
+        {gagalKeluar && <button className="btn isi" type="button" autoFocus onClick={akhiri}>Coba keluar lagi</button>}
+      </div>
+    </dialog>
+  );
+}
+
 export default function Kerangka({ peran, menu, beranda, infoPeriode, nama, sub, profil, avatar, lonceng, maskot, children }) {
-  useKeluarOtomatis(30); // NFR-02
+  const sesi = useKeluarOtomatis(30); // NFR-02
   // Denyut: selama halaman terbuka, server tahu perangkat ini masih memegang akun (perangkat lain ditolak). Tutup tanpa keluar = akun bebas setelah 5 menit.
   useEffect(() => {
     const id = setInterval(() => api('/saya').catch(() => {}), 120_000);
@@ -103,6 +129,7 @@ export default function Kerangka({ peran, menu, beranda, infoPeriode, nama, sub,
 
   return (
     <div className="shell">
+      {sesi.sisa !== null && <PeringatanDiam {...sesi} />}
       {menuTerbuka && <div className="drawer-latar" aria-hidden="true" onClick={tutupDrawer} />}
       <aside id="menu-utama" ref={dialog} onKeyDown={navigasi} tabIndex={-1}
         role={menuTerbuka ? 'dialog' : undefined} aria-modal={menuTerbuka || undefined}

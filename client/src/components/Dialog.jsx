@@ -15,7 +15,7 @@ export function useFokusDialog({ aktif = true, onTutup, sibuk = false, pemicu, a
     if (!panel.contains(document.activeElement)) sebelumnya.current = pemicu?.current ?? document.activeElement;
     const fokusAwal = () => (awal?.current ?? kontrolDialog(panel)[0] ?? panel).focus();
     const jagaFokus = (event) => {
-      if (!panel.contains(event.target)) fokusAwal();
+      if (!panel.contains(event.target) && !event.target.closest('dialog[open]')) fokusAwal();
     };
     fokusAwal();
     document.addEventListener('focusin', jagaFokus);

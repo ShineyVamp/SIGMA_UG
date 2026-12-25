@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { tujuanInternal } from './tujuan';
 import { api } from '../api';
@@ -29,29 +29,77 @@ export function useSesi() {
 
 export async function keluar() {
   await api('/keluar', { method: 'POST' }).catch(() => {}); // lepaskan akun agar bisa dipakai di perangkat lain
-  await supabase?.auth.signOut();
+  return supabase?.auth.signOut();
 }
 
 // NFR-02: sesi berakhir otomatis setelah 30 menit tanpa aktivitas.
 export function useKeluarOtomatis(menit = 30) {
   const navigate = useNavigate();
-  const timer = useRef();
+  const [sisa, setSisa] = useState(null);
+  const [gagalKeluar, setGagalKeluar] = useState(false);
+  const lanjut = useRef(null);
+  const akhiri = useCallback(async () => {
+    setGagalKeluar(false);
+    const { pathname, search, hash } = window.location;
+    const dari = tujuanInternal(pathname + search + hash);
+    try {
+      const hasil = await keluar();
+      if (hasil?.error) throw hasil.error;
+      navigate('/masuk?sesi=habis', { replace: true, state: { dari } });
+    } catch {
+      setGagalKeluar(true);
+    }
+  }, [navigate]);
+
   useEffect(() => {
-    const mulai = () => {
-      clearTimeout(timer.current);
-      timer.current = setTimeout(async () => {
-        await keluar();
-        navigate('/masuk?sesi=habis', { replace: true });
-      }, menit * 60_000);
+    const durasi = menit * 60_000;
+    const peringatan = 60_000;
+    let batas = Date.now() + durasi;
+    let timer;
+    let selesai = false;
+
+    function periksa() {
+      clearTimeout(timer);
+      if (selesai) return;
+      const ms = batas - Date.now();
+      if (ms <= 0) {
+        selesai = true;
+        setSisa(0);
+        akhiri();
+      } else if (ms > peringatan) {
+        setSisa(null);
+        timer = setTimeout(periksa, ms - peringatan);
+      } else {
+        setSisa(Math.ceil(ms / 1000));
+        timer = setTimeout(periksa, ms % 1000 || 1000);
+      }
+    }
+
+    function aktivitas() {
+      const kini = Date.now();
+      if (batas - kini > peringatan) batas = kini + durasi;
+      else if (kini >= batas) periksa();
+    }
+
+    lanjut.current = () => {
+      if (Date.now() < batas) batas = Date.now() + durasi;
+      periksa();
     };
     const peristiwa = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
-    peristiwa.forEach((e) => window.addEventListener(e, mulai, { passive: true }));
-    mulai();
+    peristiwa.forEach((e) => window.addEventListener(e, aktivitas, { passive: true }));
+    document.addEventListener('visibilitychange', periksa);
+    window.addEventListener('focus', periksa);
+    periksa();
     return () => {
-      clearTimeout(timer.current);
-      peristiwa.forEach((e) => window.removeEventListener(e, mulai));
+      clearTimeout(timer);
+      lanjut.current = null;
+      peristiwa.forEach((e) => window.removeEventListener(e, aktivitas));
+      document.removeEventListener('visibilitychange', periksa);
+      window.removeEventListener('focus', periksa);
     };
-  }, [menit, navigate]);
+  }, [menit, akhiri]);
+
+  return { sisa, lanjutkan: () => lanjut.current?.(), gagalKeluar, akhiri };
 }
 
 // Aturan kata sandi baru (sejak 11 Des 2026), sama dengan server/rules.js. Hanya dicek saat kata sandi dibuat atau diganti

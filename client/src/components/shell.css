@@ -151,3 +151,12 @@
   .user .menu::before { content: attr(data-nama); padding: 10px; font: 600 14px var(--font-inter); overflow-wrap: anywhere; }
   .lonceng .notif-menu { top: 88px; max-height: calc(100dvh - 100px); }
 }
+
+.dialog.sesi-diam { width: min(440px, calc(100% - 32px)); margin: auto; border: 0; color: var(--blue-17); }
+.sesi-diam::backdrop { background: rgba(23, 16, 41, .55); }
+.sesi-diam p { font: 15px/1.6 var(--font-inter); }
+.sesi-diam .dialog-aksi { align-items: center; justify-content: space-between; }
+.sesi-diam [role="timer"] { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--violet-33); }
+@media (max-width: 440px) {
+  .sesi-diam .btn { width: 100%; }
+}
