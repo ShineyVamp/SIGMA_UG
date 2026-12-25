@@ -36,10 +36,21 @@
   position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between;
   min-height: 71px; padding: 0 25px; border-bottom: 1px solid var(--grey-92); background: #fff;
 }
-.chip {
-  padding: 4px 10px 5px; border-radius: 99px; background: var(--grey-94);
-  font-size: 12px; font-weight: 600; color: var(--violet-33);
+.status-periode {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px;
+  font: 600 13px/1.4 var(--font-inter); color: var(--violet-33); background: var(--grey-94);
+  font-variant-numeric: tabular-nums;
 }
+.status-periode.gagal { padding: 0; background: none; color: var(--red-fg); }
+.status-periode small { display: block; }
+.status-periode button, .menu .notif-status button {
+  flex: none; min-height: 44px; padding: 4px; border: none; background: none; cursor: pointer;
+  color: var(--violet-33); font: 600 13px var(--font-inter); text-decoration: underline; text-underline-offset: 3px;
+}
+.notif-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; color: var(--violet-39); font: 500 14px/1.5 var(--font-inter); }
+.lonceng .notif-menu { max-height: calc(100dvh - 88px); overflow-y: auto; overflow-wrap: anywhere; }
+.lonceng .notif-daftar { flex: none; max-height: none; overflow-y: visible; }
+.lonceng .notif-menu .aksi-kecil { min-height: 40px; display: inline-flex; align-items: center; }
 .user { position: relative; }
 .user-btn {
   display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
@@ -121,10 +132,22 @@
   .main { padding: 20px 14px 40px; }
 }
 @media (max-width: 600px) {
-  .chip { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
-  .user-btn { padding: 4px 6px; gap: 8px; }
+  .header { padding-block: 6px; }
+  .status-periode { font-size: 12px; padding: 5px 8px; }
+  .status-periode.gagal { flex-wrap: wrap; gap: 0 8px; }
+  .status-periode.gagal > span { flex: 1 1 85px; }
+  .header-kanan { gap: 4px; }
+  .user-btn { min-height: 44px; padding: 4px 6px; gap: 8px; }
   .user-btn .avatar { width: 34px; height: 34px; font-size: 12px; }
   .user-teks strong { max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
   .user-teks span { max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
-  .lonceng-menu { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; max-width: none; }
+  .lonceng .notif-menu { position: fixed; top: 76px; left: 12px; right: 12px; width: auto; max-width: none; }
+}
+@media (max-width: 480px) {
+  .header { padding-inline: 10px; }
+  .header-kiri { gap: 8px; }
+  .user-btn:has(.avatar) .user-teks { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .user-teks strong, .user-teks span { max-width: 78px; }
+  .user .menu::before { content: attr(data-nama); padding: 10px; font: 600 14px var(--font-inter); overflow-wrap: anywhere; }
+  .lonceng .notif-menu { top: 88px; max-height: calc(100dvh - 100px); }
 }

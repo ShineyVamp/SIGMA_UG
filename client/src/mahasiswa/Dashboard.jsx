@@ -36,7 +36,7 @@ function Stat({ ikon, warna, nilai, label, besar, urut }) {
 }
 
 export default function Dashboard() {
-  const { me, periode } = useOutletContext();
+  const { me, periode, infoPeriode } = useOutletContext();
   const { data: d, error } = useApi('/mahasiswa/dashboard');
 
   if (error) return <p className="sub" role="alert">{error.message}</p>;
@@ -47,7 +47,7 @@ export default function Dashboard() {
       <section className="banner masuk">
         <div>
           <h1>Halo, {me.nama.split(' ')[0]}</h1>
-          <p>{kalimatBanner(periode)}</p>
+          <p>{infoPeriode.pesan || kalimatBanner(periode)}</p>
         </div>
         <Link to="/surat-rekomendasi" className="btn-kuning">Ajukan Surat Baru</Link>
       </section>
@@ -144,7 +144,7 @@ export default function Dashboard() {
               )}
             </ul>
           ) : (
-            <p className="isi">Admin Prodi belum mengumumkan periode magang.</p>
+            <p className="isi">{infoPeriode.pesan || 'Admin Prodi belum mengumumkan periode magang.'}</p>
           )}
         </section>
       </div>

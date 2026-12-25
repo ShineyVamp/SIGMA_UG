@@ -7,6 +7,7 @@ import { useFokusDialog } from './Dialog.jsx';
 import IkonMenu from './IkonMenu.jsx';
 import { api } from '../api';
 import { keluar, useKeluarOtomatis } from '../auth/sesi';
+import StatusPeriode from './StatusPeriode.jsx';
 import Maskot from './Maskot.jsx';
 import './shell.css';
 
@@ -27,7 +28,13 @@ export function useTutupLuar(open, setOpen) {
   const ref = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
-    const tutup = (e) => (e.type === 'keydown' ? e.key === 'Escape' : !ref.current?.contains(e.target)) && setOpen(false);
+    const tutup = (e) => {
+      if (e.type === 'keydown') {
+        if (e.key !== 'Escape') return;
+        ref.current?.querySelector('button')?.focus();
+      } else if (ref.current?.contains(e.target)) return;
+      setOpen(false);
+    };
     document.addEventListener('mousedown', tutup);
     document.addEventListener('keydown', tutup);
     return () => {
@@ -53,7 +60,7 @@ function UserMenu({ nama, sub, profil, avatar }) {
         </span>
       </button>
       {open && (
-        <div className="menu" role="menu">
+        <div className="menu" role="menu" data-nama={nama}>
           {profil && <Link to={profil} role="menuitem" onClick={() => setOpen(false)}>Profil Saya</Link>}
           <button role="menuitem" onClick={async () => { await keluar(); navigate('/'); }}>Keluar</button>
         </div>
@@ -62,7 +69,7 @@ function UserMenu({ nama, sub, profil, avatar }) {
   );
 }
 
-export default function Kerangka({ peran, menu, beranda, chip, nama, sub, profil, avatar, lonceng, maskot, children }) {
+export default function Kerangka({ peran, menu, beranda, infoPeriode, nama, sub, profil, avatar, lonceng, maskot, children }) {
   useKeluarOtomatis(30); // NFR-02
   // Denyut: selama halaman terbuka, server tahu perangkat ini masih memegang akun (perangkat lain ditolak). Tutup tanpa keluar = akun bebas setelah 5 menit.
   useEffect(() => {
@@ -144,7 +151,7 @@ export default function Kerangka({ peran, menu, beranda, chip, nama, sub, profil
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
-            <span className="chip">{chip}</span>
+            <StatusPeriode info={infoPeriode} />
           </div>
           <div className="header-kanan">
             {lonceng}

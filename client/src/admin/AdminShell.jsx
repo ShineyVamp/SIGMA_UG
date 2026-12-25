@@ -1,3 +1,4 @@
+import { usePeriode } from '../components/StatusPeriode.jsx';
 import Muat from '../components/Muat.jsx';
 // KERANGKA PERAN ADMIN PRODI (FR-01): beberapa akun admin dengan hak setara. Akun dibuat tim pengembang (server/scripts/buat-akun.js).
 import { Navigate, Outlet } from 'react-router-dom';
@@ -38,14 +39,14 @@ export const inisial = (nama = '') => nama.split(/\s+/).filter(Boolean).slice(0,
 
 function Isi() {
   const { data: saya } = useApi('/saya');
-  const { data: periode } = useApi('/publik/periode');
+  const infoPeriode = usePeriode();
   return (
     <Kerangka
       peran="Admin Prodi"
       menu={menu}
       beranda="/admin"
       profil="/admin/profil"
-      chip={periode?.tersedia ? periode.tahun_akademik : 'Periode belum diumumkan'}
+      infoPeriode={infoPeriode}
       nama={saya?.nama ?? ' '}
       sub="Admin"
       avatar={inisial(saya?.nama)}

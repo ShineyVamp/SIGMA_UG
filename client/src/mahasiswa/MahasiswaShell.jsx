@@ -1,3 +1,4 @@
+import { usePeriode } from '../components/StatusPeriode.jsx';
 import Muat from '../components/Muat.jsx';
 // KERANGKA PERAN MAHASISWA: menu dan identitas mahasiswa di atas components/Kerangka.jsx.
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
@@ -31,7 +32,7 @@ export default function MahasiswaShell() {
 
 function Isi() {
   const { data: me, muat, error, memuat } = useApi('/mahasiswa/me');
-  const { data: periode } = useApi('/publik/periode');
+  const infoPeriode = usePeriode();
   const { pathname } = useLocation();
   const terkunci = Boolean(me?.terdaftar && me?.akun_terkunci);
 
@@ -48,11 +49,11 @@ function Isi() {
       profil={terkunci ? null : '/profil'}
       maskot="laptop"
       lonceng={!terkunci && me?.terdaftar ? <Notifikasi dasar="/mahasiswa" /> : null}
-      chip={periode?.tersedia ? periode.tahun_akademik : 'Periode belum diumumkan'}
+      infoPeriode={infoPeriode}
       nama={me?.terdaftar ? me.nama : me ? 'Lengkapi data diri' : 'Mahasiswa'}
       sub={me?.terdaftar ? `${me.npm} · Sistem Informasi` : null}
     >
-      {me ? <Outlet context={{ me, muatMe: muat, periode }} /> : error || !memuat ? (
+      {me ? <Outlet context={{ me, muatMe: muat, periode: infoPeriode.data, infoPeriode }} /> : error || !memuat ? (
         <section aria-labelledby="profil-gagal">
           <h1 className="judul" id="profil-gagal">Profil belum bisa dimuat</h1>
           <p className="sub" role="alert">Periksa koneksi Anda, lalu coba lagi untuk membuka halaman ini.</p>

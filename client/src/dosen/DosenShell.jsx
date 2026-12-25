@@ -1,3 +1,4 @@
+import { usePeriode } from '../components/StatusPeriode.jsx';
 import Muat from '../components/Muat.jsx';
 // KERANGKA PERAN DOSEN PENDAMPING: menu dan identitas dosen di atas components/Kerangka.jsx. Akun dibuat Admin Prodi (Manajemen Akun).
 // Memakai gaya admin/admin.css (tabel, kartu statistik, dialog) agar tampilannya seragam dengan admin.
@@ -30,14 +31,14 @@ export const inisial = (nama = '') => nama.split(/\s+/).filter(Boolean).slice(0,
 
 function Isi() {
   const { data: saya } = useApi('/saya');
-  const { data: periode } = useApi('/publik/periode');
+  const infoPeriode = usePeriode();
   return (
     <Kerangka
       peran="Dosen Pendamping"
       menu={menu}
       beranda="/dosen"
       profil="/dosen/profil"
-      chip={periode?.tersedia ? periode.tahun_akademik : 'Periode belum diumumkan'}
+      infoPeriode={infoPeriode}
       nama={saya?.nama ?? ' '}
       sub="Dosen Pendamping"
       avatar={inisial(saya?.nama)}

@@ -60,10 +60,10 @@ function useProses() {
 
 // ---------- Ajukan Konversi (ringkasan) ----------
 export default function KonversiSks() {
-  const { periode } = useOutletContext();
+  const { periode, infoPeriode } = useOutletContext();
   const { data, error } = useApi('/mahasiswa/konversi');
   const j = periode?.jadwal?.find((x) => x.jenis === 'konversi');
-  const dibuka = j?.status === 'dibuka';
+  const dibuka = !infoPeriode.pesan && j?.status === 'dibuka';
 
   if (error) return <p className="sub" role="alert">{error.message}</p>;
   if (!data) return <Muat />;
@@ -81,7 +81,7 @@ export default function KonversiSks() {
       <section className="hitung-mundur masuk">
         <div>
           <small>Deadline Pengajuan Konversi SKS</small>
-          <p className="angka">{!j ? 'Belum diumumkan' : dibuka ? `${sisaHari(j.tutup)} hari lagi` : j.status === 'akan_dibuka' ? `Dibuka ${tanggalPanjang(j.buka)}` : 'Periode ditutup'}</p>
+          <p className="angka">{infoPeriode.pesan || (!j ? 'Belum diumumkan' : dibuka ? `${sisaHari(j.tutup)} hari lagi` : j.status === 'akan_dibuka' ? `Dibuka ${tanggalPanjang(j.buka)}` : 'Periode ditutup')}</p>
           {j && <small>Batas akhir: <strong>{tanggalPanjang(j.tutup)}</strong>. Unggah surat penerimaan perusahaan dan silabus sebelum deadline.</small>}
         </div>
         {j && <div className="gelombang"><strong>Gelombang {periode.gelombang}</strong>{rentang(j.buka, j.tutup)}</div>}
