@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — daftar mata kuliah yang bisa dipilih sebagai hasil konversi (FR-07; SDD tabel 12).
 import { useState } from 'react';
@@ -47,7 +48,7 @@ export default function MataKuliah() {
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
           <p className="kosong">Belum ada mata kuliah.</p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>Kode</th><th>Nama</th><th>Semester</th><th>SKS</th><th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
@@ -62,7 +63,7 @@ export default function MataKuliah() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
 

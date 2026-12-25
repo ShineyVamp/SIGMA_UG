@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — manajemen template surat rekomendasi & konversi (NFR-06; SDD tabel 16).
 import { useState } from 'react';
@@ -64,7 +65,7 @@ export default function TemplateSurat() {
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : daftar.length === 0 ? (
           <p className="kosong">Belum ada template surat.</p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>Nama Template</th><th>Jenis Surat</th><th>Status</th><th>Dipakai</th><th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
@@ -112,7 +113,7 @@ export default function TemplateSurat() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
 

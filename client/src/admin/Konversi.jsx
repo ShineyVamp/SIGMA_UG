@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — konversi SKS (FR-06, FR-07, FR-08).
 // Alur: periksa berkas (diajukan → ditinjau) → pemetaan mata kuliah dan SKS → "Setujui Konversi" menerbitkan surat konversi (→ diterbitkan).
@@ -57,7 +58,7 @@ export function DaftarKonversi() {
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
           <p className="kosong">Tidak ada pengajuan konversi yang cocok.</p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>No</th><th>Nama Mahasiswa</th><th>NPM</th><th>Perusahaan</th><th>Tanggal Pengajuan</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
@@ -72,7 +73,7 @@ export function DaftarKonversi() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
     </div>
@@ -130,7 +131,7 @@ function KartuBerkas({ judul, kunci, berkas, path }) {
 }
 
 const TabelMatkul = ({ matkul }) => (
-  <div className="tabel-wrap">
+  <Tabel>
     <table>
       <thead><tr><th>No</th><th>Kode</th><th>Mata Kuliah</th><th>SKS Diakui</th><th>Keterangan</th></tr></thead>
       <tbody>
@@ -138,7 +139,7 @@ const TabelMatkul = ({ matkul }) => (
         <tr><td /><td /><td><strong>Total SKS</strong></td><td><strong>{matkul.reduce((t, x) => t + x.sks_diakui, 0)}</strong></td><td /></tr>
       </tbody>
     </table>
-  </div>
+  </Tabel>
 );
 
 export function DetailKonversiAdmin() {
@@ -303,7 +304,7 @@ export function PemetaanKonversi() {
           <section className="kartu" ref={hasil}>
             <h2>Hasil Pemetaan</h2>
             {isi.length === 0 ? <p className="kosong">Belum ada mata kuliah. Pilih dari daftar program studi di sebelah kanan.</p> : (
-              <div className="tabel-wrap">
+              <Tabel>
                 <table>
                   <thead><tr><th>No</th><th>Kode</th><th>Mata Kuliah</th><th>SKS</th><th>Keterangan</th><th><span className="sr">Hapus</span></th></tr></thead>
                   <tbody>
@@ -326,7 +327,7 @@ export function PemetaanKonversi() {
                     <tr><td /><td /><td><strong>Total SKS</strong></td><td><strong>{total}</strong></td><td colSpan={2}><span className="catatan-kecil" style={{ margin: 0 }}>Dihitung otomatis</span></td></tr>
                   </tbody>
                 </table>
-              </div>
+              </Tabel>
             )}
             <div className="baris-aksi">
               <span className="catatan-kecil" style={{ margin: 0 }}>Mahasiswa tidak dapat mengubah hasil pemetaan yang ditetapkan Admin.</span>

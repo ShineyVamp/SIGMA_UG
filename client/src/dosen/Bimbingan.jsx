@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: DOSEN PENDAMPING — dashboard, daftar mahasiswa bimbingan, dan detail mahasiswa (FR-14, US-19).
 // Pemeriksaan dokumen ada di dosen/Monitoring.jsx.
@@ -45,7 +46,7 @@ export function DashboardDosen() {
         <section className="kartu masuk">
           <div className="kartu-kepala"><h2>Aktivitas Terbaru</h2><Link to="/dosen/monitoring" className="aksi-kecil">Lihat Semua</Link></div>
           {d.aktivitas.length === 0 ? <p className="kosong">Tidak ada dokumen yang menunggu pemeriksaan.</p> : (
-            <div className="tabel-wrap">
+            <Tabel>
               <table>
                 <thead><tr><th>Mahasiswa</th><th>NPM</th><th>Dokumen</th><th>Tanggal</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
                 <tbody>
@@ -58,7 +59,7 @@ export function DashboardDosen() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </Tabel>
           )}
         </section>
         <div className="kolom-samping">
@@ -103,7 +104,7 @@ export function DaftarBimbingan() {
           </label>
         </div>
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? <p className="kosong">Belum ada mahasiswa bimbingan yang cocok.</p> : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>No</th><th>Nama Mahasiswa</th><th>NPM</th><th>Program Studi</th><th>Perusahaan</th><th>Periode Magang</th><th>Progres Dokumen</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
@@ -118,7 +119,7 @@ export function DaftarBimbingan() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
     </div>

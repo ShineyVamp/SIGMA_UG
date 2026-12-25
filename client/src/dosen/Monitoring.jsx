@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: DOSEN PENDAMPING — monitoring dan pemeriksaan dokumen akhir per jenis (FR-14) serta pengesahan laporan akhir (FR-15).
 import { useRef, useState } from 'react';
@@ -42,7 +43,7 @@ export function DaftarMonitoring() {
           {TAB.map(([k, label]) => <button key={k} role="tab" aria-selected={jenis === k} className={jenis === k ? 'aktif' : ''} onClick={() => setJenis(k)}>{label}</button>)}
         </div>
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? <p className="kosong">Tidak ada data yang cocok.</p> : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>No</th><th>Nama Mahasiswa</th><th>NPM</th><th>Perusahaan</th><th>{jenis === 'logbook' ? 'Logbook' : 'Nama File'}</th><th>Tanggal Pengumpulan</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
@@ -57,7 +58,7 @@ export function DaftarMonitoring() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
     </div>
@@ -193,7 +194,7 @@ export function RiwayatMonitoring() {
       </header>
       <section className="kartu">
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? <p className="kosong">Belum ada riwayat.</p> : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>Waktu</th><th>Mahasiswa</th><th>Aktivitas</th><th>Oleh</th><th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
@@ -206,7 +207,7 @@ export function RiwayatMonitoring() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
     </div>

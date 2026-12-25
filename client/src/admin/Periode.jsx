@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — informasi dan pengaturan periode magang (FR-09). Periode terbaru yang dipublikasikan menjadi periode berjalan
 // di seluruh sistem (landing, dashboard mahasiswa, batas pengajuan surat, konversi, dan laporan). Draft belum terlihat mahasiswa.
@@ -49,7 +50,7 @@ export function DaftarPeriode() {
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
           <p className="kosong">Belum ada periode yang cocok. Mahasiswa belum bisa mengajukan surat sampai periode dipublikasikan.</p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>Tahun Akademik</th><th>Semester</th><th>Gelombang</th><th>Batas Surat Rekomendasi</th><th>Batas Konversi</th><th>Batas Dokumen Akhir</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
@@ -69,7 +70,7 @@ export function DaftarPeriode() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
 

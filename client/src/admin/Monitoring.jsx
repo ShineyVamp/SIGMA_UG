@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — monitoring magang (hanya baca). Admin memantau pengumpulan dokumen akhir mahasiswa; pemeriksaan dokumen
 // dilakukan Dosen Pendamping (FR-14), jadi halaman ini tidak punya tombol setujui/tolak.
@@ -48,7 +49,7 @@ export function DaftarMonitoring() {
           <p className="kosong">Belum ada data monitoring yang cocok.</p>
         ) : (
           <>
-            <div className="tabel-wrap">
+            <Tabel>
               <table>
                 <thead><tr><th>Nama Mahasiswa</th><th>NPM</th><th>Perusahaan</th><th>Periode Magang</th><th>Dosen Pendamping</th><th>Kelengkapan Dokumen</th><th>Status Pelaksanaan</th><th><span className="sr">Aksi</span></th></tr></thead>
                 <tbody>
@@ -67,7 +68,7 @@ export function DaftarMonitoring() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </Tabel>
             <div className="halaman-nav">
               <span>{data.total} mahasiswa · Halaman {data.halaman} dari {jumlahHalaman}</span>
               <div className="kanan">

@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: MAHASISWA (FR-06, FR-07, FR-08). Pemeriksaan, pemetaan SKS, dan penerbitan surat konversi dikerjakan Admin Prodi (src/admin/).
 import TautanBerkas from '../components/Berkas.jsx';
@@ -451,7 +452,7 @@ export function RiwayatKonversi() {
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.konversi.length === 0 ? (
           <p className="kosong">Belum ada pengajuan konversi.</p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>Nomor Pengajuan</th><th>Tanggal</th><th>Perusahaan</th><th>Status</th><th>Tgl Persetujuan</th><th>Aksi</th></tr></thead>
               <tbody>
@@ -472,14 +473,14 @@ export function RiwayatKonversi() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
 
       {data?.mandiri?.length > 0 && (
         <section className="kartu masuk">
           <h2>Magang Mandiri (Tanpa Konversi)</h2>
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>Surat Rekomendasi</th><th>Perusahaan</th><th>Posisi</th><th>Periode</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody>
@@ -498,7 +499,7 @@ export function RiwayatKonversi() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         </section>
       )}
     </div>
@@ -558,7 +559,7 @@ export function DetailKonversi() {
         <section className="kartu masuk" id="hasil-konversi">
           <h2>Hasil Konversi</h2>
           <dl className="kv-grid"><div className="kv"><dt>Dosen Pendamping</dt><dd>{k.hasil.dosen_pendamping ?? 'Belum ditetapkan'}</dd></div></dl>
-          <div className="tabel-wrap tabel-hasil" style={{ marginTop: 14 }}>
+          <Tabel className="tabel-hasil" style={{ marginTop: 14 }}>
             <table>
               <thead><tr><th>No</th><th>Kode</th><th>Mata Kuliah</th><th>SKS</th><th>Semester</th></tr></thead>
               <tbody>
@@ -566,7 +567,7 @@ export function DetailKonversi() {
                 <tr className="total"><td /><td>Total</td><td /><td>{total}</td><td /></tr>
               </tbody>
             </table>
-          </div>
+          </Tabel>
           <div className="baris-aksi">
             <Link className="btn garis" to="/konversi-sks/riwayat">Lihat Riwayat</Link>
             {k.surat_tersedia

@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — manajemen kategori perusahaan mitra (FR-03 / BR-02; SDD tabel 8).
 import { useState } from 'react';
@@ -49,7 +50,7 @@ export default function KategoriPerusahaan() {
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
           <p className="kosong">Belum ada kategori perusahaan.</p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>No</th><th>Nama Kategori</th><th>Status</th><th>Dipakai</th><th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
@@ -86,7 +87,7 @@ export default function KategoriPerusahaan() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
 

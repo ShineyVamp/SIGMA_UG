@@ -1,3 +1,4 @@
+import Tabel from './Tabel.jsx';
 import { useEffect, useState } from 'react';
 import { ambilBlobUrl, unduhBerkas } from '../api';
 import { tanggalAngka } from '../format';
@@ -22,7 +23,7 @@ export default function DaftarPratinjau({ berkas, judulPanel = 'Preview' }) {
   const adaTgl = berkas.some((b) => b.pada);
   return (
     <>
-      <div className="tabel-wrap">
+      <Tabel>
         <table className="tabel-dok">
           <thead><tr><th>Dokumen</th><th>Format</th>{adaTgl && <th>Tanggal Unggah</th>}<th><span className="sr">Aksi</span></th></tr></thead>
           <tbody>
@@ -43,7 +44,7 @@ export default function DaftarPratinjau({ berkas, judulPanel = 'Preview' }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </Tabel>
       {galat && <p className="pesan galat" role="alert" style={{ marginTop: 10 }}>{galat}</p>}
       {terpilih && (
         <div className="panel-pratinjau">

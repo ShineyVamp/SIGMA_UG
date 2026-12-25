@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: MAHASISWA (FR-12, FR-13). Dokumen diperiksa dosen pendamping (src/dosen/); status dan catatannya tampil di sini.
 import { beritahu } from '../components/Pemberitahuan.jsx';
@@ -135,7 +136,7 @@ function Monitoring({ data }) {
       )}
       <section className="kartu masuk">
         <h2>Ringkasan Dokumen</h2>
-        <div className="tabel-wrap">
+        <Tabel>
           <table>
             <thead><tr><th>Dokumen</th><th>Pemeriksa</th><th>Tanggal</th><th>Status</th><th>Catatan</th><th>Aksi</th></tr></thead>
             <tbody>
@@ -151,7 +152,7 @@ function Monitoring({ data }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Tabel>
       </section>
     </>
   );

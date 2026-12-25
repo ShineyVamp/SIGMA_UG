@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — penugasan dosen pendamping (FR-11). Dosen ditetapkan (atau diganti) untuk konversi yang sudah disetujui;
 // surat konversi sudah terbit saat konversi disetujui (admin/Konversi.jsx), jadi penugasan tidak menerbitkan surat.
@@ -36,7 +37,7 @@ export function DaftarPenugasan() {
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
           <p className="kosong">{tab === 'belum' ? 'Semua konversi yang disetujui sudah punya dosen pendamping.' : 'Belum ada penugasan.'}</p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>No</th><th>Nama Mahasiswa</th><th>NPM</th><th>Perusahaan</th><th>Tanggal Disetujui</th>{tab === 'sudah' && <th>Dosen Pendamping</th>}<th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
@@ -50,7 +51,7 @@ export function DaftarPenugasan() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
     </div>

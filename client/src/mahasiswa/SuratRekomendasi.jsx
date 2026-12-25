@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: MAHASISWA (FR-02, FR-05, FR-10; UI-06, UI-07). Antrean validasi dan penerbitan surat milik Admin Prodi
 // (FR-03, FR-04) dibangun di src/admin/; admin mengubah pengajuan.status dan mengisi pengajuan.surat.
@@ -270,7 +271,7 @@ export function RiwayatRekomendasi() {
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.pengajuan.length === 0 ? (
           <p className="kosong">Belum ada pengajuan. <Link to="/surat-rekomendasi">Ajukan surat rekomendasi</Link></p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>No</th><th>Perusahaan</th><th>Tanggal</th><th>Status</th><th>Terbit</th><th>Aksi</th></tr></thead>
               <tbody>
@@ -294,7 +295,7 @@ export function RiwayatRekomendasi() {
                 })}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
     </div>

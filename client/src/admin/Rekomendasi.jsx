@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — surat rekomendasi (FR-03, FR-04, FR-05).
 // Menyetujui pengajuan = surat langsung terbit (tidak ada langkah terbit terpisah). Daftar: cari, filter status, validasi massal (FR-04).
@@ -87,7 +88,7 @@ export function DaftarRekomendasi() {
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? (
           <p className="kosong">Tidak ada pengajuan yang cocok.</p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table className="tabel-admin">
               <thead>
                 <tr>
@@ -111,7 +112,7 @@ export function DaftarRekomendasi() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
 
@@ -234,7 +235,7 @@ export function DetailRekomendasiAdmin() {
           {!terbit && (
             <section className="kartu">
               <h2>Informasi Akademik (data awal dari mahasiswa)</h2>
-              <div className="tabel-wrap">
+              <Tabel>
                 <table>
                   <thead><tr><th>Persyaratan</th><th>Status verifikasi</th></tr></thead>
                   <tbody>
@@ -246,7 +247,7 @@ export function DetailRekomendasiAdmin() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </Tabel>
               <p className="banner-info" style={{ marginTop: 14 }}>Data diinput mahasiswa dan wajib diverifikasi Admin dari sumber akademik resmi di luar sistem. SIGMA UG tidak terhubung ke StudentSite.</p>
             </section>
           )}

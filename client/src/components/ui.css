@@ -127,7 +127,34 @@ input[type='checkbox'], input[type='radio'] { width: 16px; height: 16px; accent-
 .tl-sub { margin-top: 2px; font-family: var(--font-inter); font-size: 12px; color: var(--violet-39); }
 
 /* Tabel */
-.tabel-wrap { overflow-x: auto; }
+.tabel-wrap { position: relative; overflow-x: auto; max-width: 100%; container: tabel / inline-size; }
+.petunjuk-tabel { position: sticky; left: 0; padding: 8px 0; color: var(--blue-42); font-size: 13px; }
+
+@container tabel (max-width: 42rem) {
+  .tabel-wrap table:has(td[data-kolom]), .tabel-wrap tbody:has(td[data-kolom]) { display: block; }
+  .tabel-wrap table:has(td[data-kolom]) thead:not(:has(input)),
+  .tabel-wrap thead:has(input) th:not(:has(input)) {
+    position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%);
+  }
+  .tabel-wrap thead th:has(input) { width: auto; padding: 12px 0; }
+  .tabel-wrap thead th:has(input)::after { content: "Pilih semua"; margin-left: 8px; }
+  .tabel-wrap tbody tr:has(td[data-kolom]) {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+    padding: 16px 0; border-bottom: 1px solid var(--grey-92);
+  }
+  .tabel-wrap tr td[data-kolom] {
+    width: auto; padding: 0; border: 0; min-width: 0; white-space: normal;
+    overflow-wrap: anywhere; line-height: 1.5;
+  }
+  .tabel-wrap td[data-utama] { font-weight: 600; font-size: 16px; }
+  .tabel-wrap td[data-kolom="No"], .tabel-wrap td[data-kolom=""]:empty { display: none; }
+  .tabel-wrap td[data-kolom]:not([data-utama], [data-kolom=""], [data-kolom="Aksi"], [data-kolom="Tambah"])::before {
+    content: attr(data-kolom) " " / ""; display: inline-block; min-width: 34%; padding-right: 8px;
+    font-size: 13px; color: var(--blue-42);
+  }
+  .tabel-wrap td[data-kolom="Aksi"] { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
+  .tabel-wrap td[data-kolom] .btn { min-height: 44px; }
+}
 table { width: 100%; border-collapse: collapse; font-family: var(--font-inter); font-size: 14px; }
 th { padding: 10px 12px 11px; border-bottom: 1px solid var(--grey-92); font-weight: 600; text-align: left; color: var(--blue-42); white-space: nowrap; }
 td { padding: 14px 12px; border-bottom: 1px solid var(--grey-95); color: var(--blue-17); vertical-align: middle; }

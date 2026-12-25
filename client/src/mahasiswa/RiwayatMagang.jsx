@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import { useOutletContext } from 'react-router-dom';
 import { unduhBerkas, useApi } from '../api';
 import Badge from '../components/Badge.jsx';
@@ -137,7 +138,7 @@ export default function RiwayatMagang() {
               {item.konversi?.matkul?.length > 0 && (
                 <>
                   <h3 className="seksi">Mata Kuliah Konversi</h3>
-                  <div className="tabel-wrap">
+                  <Tabel>
                     <table>
                       <thead><tr><th>Kode</th><th>Mata Kuliah</th><th>Semester</th><th>SKS Diakui</th></tr></thead>
                       <tbody>
@@ -151,7 +152,7 @@ export default function RiwayatMagang() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </Tabel>
                 </>
               )}
             </section>
@@ -160,7 +161,7 @@ export default function RiwayatMagang() {
           {data.riwayat_manual.length > 0 && (
             <section className="kartu masuk">
               <h2>Riwayat Magang Tercatat Lainnya</h2>
-              <div className="tabel-wrap" style={{ marginTop: 12 }}>
+              <Tabel style={{ marginTop: 12 }}>
                 <table>
                   <thead><tr><th>Perusahaan</th><th>Tahun</th></tr></thead>
                   <tbody>
@@ -169,7 +170,7 @@ export default function RiwayatMagang() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </Tabel>
             </section>
           )}
         </>

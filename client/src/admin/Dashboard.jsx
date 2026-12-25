@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI (UI-11). Banner, enam ringkasan, pengajuan terbaru, dan jadwal/tenggat periode berjalan.
 import { Link } from 'react-router-dom';
@@ -56,7 +57,7 @@ export default function Dashboard() {
         <section className="kartu masuk">
           <div className="kartu-kepala"><h2>Pengajuan Terbaru</h2><Link to="/admin/rekomendasi?status=diajukan" className="aksi-kecil">Lihat Semua</Link></div>
           {d.terbaru.length === 0 ? <p className="kosong">Belum ada pengajuan yang menunggu pemeriksaan.</p> : (
-            <div className="tabel-wrap">
+            <Tabel>
               <table>
                 <thead><tr><th>Nama Mahasiswa</th><th>NPM</th><th>Dokumen</th><th>Tanggal</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
                 <tbody>
@@ -69,7 +70,7 @@ export default function Dashboard() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </Tabel>
           )}
         </section>
 

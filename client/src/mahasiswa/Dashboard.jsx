@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: MAHASISWA. Dasbor Admin Prodi dan Dosen Pendamping berbeda (ringkasan antrean validasi / mahasiswa
 // bimbingan) dan dibangun terpisah di src/admin/ dan src/dosen/.
@@ -62,7 +63,7 @@ export default function Dashboard() {
         {d.pengajuan.length === 0 ? (
           <p className="kosong">Belum ada pengajuan. <Link to="/surat-rekomendasi">Ajukan surat rekomendasi</Link></p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead>
                 <tr><th>Perusahaan</th><th>Tanggal</th><th>Status</th><th><span className="sr">Aksi</span></th></tr>
@@ -81,7 +82,7 @@ export default function Dashboard() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
 

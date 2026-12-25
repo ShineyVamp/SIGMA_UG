@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — manajemen akun (FR-16). Tab Dosen: buat akun Dosen Pendamping, aktifkan/nonaktifkan.
 // Tab Mahasiswa: status verifikasi data diri (membuka admin/DataMahasiswa.jsx) dan aktifkan/nonaktifkan akun.
@@ -103,7 +104,7 @@ function TabDosen() {
         <button className="btn kuning kecil" onClick={() => setTambah(true)}>+ Tambah Akun Dosen</button>
       </div>
       {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? <p className="kosong">Belum ada akun dosen yang cocok.</p> : (
-        <div className="tabel-wrap">
+        <Tabel>
           <table>
             <thead><tr><th>Nama Dosen</th><th>NIDN</th><th>Email</th><th>Mahasiswa Bimbingan</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
             <tbody>
@@ -122,7 +123,7 @@ function TabDosen() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Tabel>
       )}
       {tambah && <TambahDosen onTutup={() => setTambah(false)} muat={muat} />}
       {ubah && <UbahAktif akun={ubah} onTutup={() => setUbah(null)} muat={muat} />}
@@ -146,7 +147,7 @@ function TabMahasiswa() {
         </select>
       </div>
       {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.length === 0 ? <p className="kosong">Tidak ada mahasiswa yang cocok.</p> : (
-        <div className="tabel-wrap">
+        <Tabel>
           <table>
             <thead><tr><th>Nama Mahasiswa</th><th>NPM</th><th>Email</th><th>Verifikasi Data Diri</th><th>Status Akun</th><th><span className="sr">Aksi</span></th></tr></thead>
             <tbody>
@@ -166,7 +167,7 @@ function TabMahasiswa() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Tabel>
       )}
       {ubah && <UbahAktif akun={ubah} onTutup={() => setUbah(null)} muat={muat} />}
       {hapus && <HapusAkun akun={hapus} jenis="mahasiswa" onTutup={() => setHapus(null)} muat={muat} />}

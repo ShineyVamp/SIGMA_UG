@@ -1,3 +1,4 @@
+import Tabel from '../components/Tabel.jsx';
 import Muat from '../components/Muat.jsx';
 // PERAN: ADMIN PRODI — riwayat pengiriman notifikasi email (FR-17, SDD Tabel 18) & fitur kirim ulang bila gagal.
 import { useState } from 'react';
@@ -68,7 +69,7 @@ export default function NotifikasiEmail() {
         {error ? <p className="pesan galat" role="alert">{error.message}</p> : !data ? <Muat /> : data.data.length === 0 ? (
           <p className="kosong">Belum ada catatan email yang cocok.</p>
         ) : (
-          <div className="tabel-wrap">
+          <Tabel>
             <table>
               <thead><tr><th>Penerima</th><th>Event</th><th>Subjek</th><th>Waktu Kirim</th><th>Status</th><th><span className="sr">Aksi</span></th></tr></thead>
               <tbody>
@@ -98,7 +99,7 @@ export default function NotifikasiEmail() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Tabel>
         )}
       </section>
     </div>
